@@ -2,7 +2,7 @@
 // Red primero para la app (HTML/JS/CSS): una versión nueva publicada en Netlify llega siempre.
 // La caché solo se usa sin conexión. Las APIs meteorológicas NUNCA se guardan aquí.
 const CACHE = "clima-py-v9";
-const CORE = ["/", "/index.html", "/css/app.css?v=4", "/css/alerts.css?v=1", "/css/platform.css?v=3", "/css/extras.css?v=1", "/js/app.js?v=5", "/js/api.js", "/js/weather.js", "/js/charts.js", "/js/map.js", "/js/space.js", "/js/fx.js", "/js/loader.js", "/js/xutil.js", "/js/alerts.js?v=2", "/js/precision.js?v=2", "/js/rivers.js?v=1", "/js/help.js?v=2", "/js/reports.js?v=1", "/js/live.js?v=1", "/js/notify.js?v=1", "/js/ensemble.js?v=1", "/js/air.js?v=1", "/js/agro.js?v=1", "/js/emergency.js?v=2", "/manifest.webmanifest", "/icon.svg"];
+const CORE = ["/", "/index.html", "/css/app.css?v=4", "/css/alerts.css?v=1", "/css/platform.css?v=3", "/css/extras.css?v=1", "/js/app.js?v=6", "/js/api.js", "/js/weather.js", "/js/charts.js", "/js/map.js", "/js/space.js", "/js/fx.js", "/js/loader.js", "/js/xutil.js", "/js/alerts.js?v=2", "/js/precision.js?v=2", "/js/rivers.js?v=1", "/js/help.js?v=2", "/js/reports.js?v=1", "/js/live.js?v=1", "/js/notify.js?v=1", "/js/ensemble.js?v=1", "/js/air.js?v=1", "/js/agro.js?v=1", "/js/emergency.js?v=2", "/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", e => {
   self.skipWaiting();

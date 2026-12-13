@@ -25,6 +25,13 @@ const wr = (f, v) => fs.writeFileSync(path.join(DIR, f), JSON.stringify(v));
 const num = v => typeof v === "number" && isFinite(v);
 const r1 = v => Math.round(v * 10) / 10;
 
+// GraphCast publica cada 6 h: interpolación lineal entre valores reales, solo en huecos de hasta 6 h.
+function fill(a) {
+  const o = a.slice(); let last = -1;
+  for (let j = 0; j < o.length; j++) { if (!num(o[j])) continue; if (last >= 0 && j - last > 1 && j - last <= 6) for (let k = last + 1; k < j; k++) o[k] = o[last] + (o[j] - o[last]) * (k - last) / (j - last); last = j; }
+  return o;
+}
+
 async function get(url, tries = 3) {
   let last;
   for (let i = 0; i < tries; i++) {
@@ -79,7 +86,7 @@ async function main() {
         const d = await get("https://api.open-meteo.com/v1/forecast?" + new URLSearchParams({
           latitude: stations.map(s => s.lat.toFixed(3)).join(","), longitude: stations.map(s => s.lon.toFixed(3)).join(","),
           elevation: stations.map(s => (num(s.elev) ? s.elev : "nan")).join(","),
-          hourly: "temperature_2m", models: Object.values(MODELS).join(","), forecast_hours: "26", timeformat: "unixtime"
+          hourly: "temperature_2m", models: Object.values(MODELS).join(","), forecast_hours: "31", past_hours: "6", timeformat: "unixtime"
         }));
         fc = Array.isArray(d) ? d : [d];
       } catch (e) { log.push("Open-Meteo no respondió: " + e.message); }
@@ -91,7 +98,7 @@ async function main() {
           const v = hourNow + L * 3600, j = h.time.indexOf(v);
           if (j < 0) continue;
           const m = {};
-          for (const [id, api] of Object.entries(MODELS)) { const x = (h["temperature_2m_" + api] || [])[j]; if (num(x)) m[id] = r1(x); }
+          for (const [id, api] of Object.entries(MODELS)) { const x = fill(h["temperature_2m_" + api] || [])[j]; if (num(x)) m[id] = r1(x); }
           if (Object.keys(m).length && !pending.some(p => p.st === s.id && p.v === v && p.l === L)) pending.push({ st: s.id, v, l: L, m });
         }
       });

@@ -23,6 +23,17 @@ const state = {
 };
 
 // ================= Localidad =================
+// Modelos que publican cada 6 h (GraphCast): se interpola linealmente entre valores reales, solo en huecos de hasta 6 h.
+function fillGaps(a) {
+  const out = a.slice();
+  let last = -1;
+  for (let j = 0; j < out.length; j++) {
+    if (typeof out[j] !== "number") continue;
+    if (last >= 0 && j - last > 1 && j - last <= 6) for (let k = last + 1; k < j; k++) out[k] = +(out[last] + (out[j] - out[last]) * (k - last) / (j - last)).toFixed(1);
+    last = j;
+  }
+  return out;
+}
 function placeKey(p) { return p.lat.toFixed(3) + "," + p.lon.toFixed(3); }
 
 function selectPlace(name, lat, lon, region = "Paraguay") {
@@ -212,7 +223,7 @@ async function loadOneModel(m, place, key, ctrl) {
     if (i < 0) i = 0;
     // primera hora con dato numérico
     while (i < d.hourly.time.length && !num(d.hourly.temperature_2m[i])) i++;
-    state.modelData[m.id] = { tz: d.timezone, times: d.hourly.time, temps: d.hourly.temperature_2m, i, elev: d.elevation };
+    state.modelData[m.id] = { tz: d.timezone, times: d.hourly.time, temps: fillGaps(d.hourly.temperature_2m), i, elev: d.elevation };
     card.dataset.state = "ok";
     card.querySelector("strong").textContent = num(d.hourly.temperature_2m[i]) ? Math.round(d.hourly.temperature_2m[i]) + "°" : "--°";
     card.querySelector("em").textContent = "Respondió · " + (i < d.hourly.time.length ? hourLabel(d.hourly.time[i], d.timezone) : "");
