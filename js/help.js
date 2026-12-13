@@ -5,6 +5,7 @@
 // Red Solidaria: sin servidor propio no se guardan pedidos en ningún lado. La app arma el mensaje
 // y lo comparte por WhatsApp u otra app elegida por la persona. Nada se simula como "enviado".
 import { whenVisible, loadScript, loadStyle } from "./loader.js";
+import { centersFor, waNumber, telNumber, EMERGENCY, CHECKED, SUGGEST_URL } from "./centers.js";
 
 const $ = id => document.getElementById(id);
 const ENDPOINTS = ["https://overpass-api.de/api/interpreter", "/proxy/overpass", "https://overpass.private.coffee/api/interpreter"];
@@ -77,6 +78,7 @@ async function load() {
     }
   }
   if (my !== H.req) return;
+  H.near = els.map(e => ({ ...e, d: km(H.place.lat, H.place.lon, e.lat, e.lon) })).filter(e => e.d < 30);
   els = els.map(e => ({ ...e, d: km(H.place.lat, H.place.lon, e.lat, e.lon) })).sort((a, b) => a.d - b.d);
   st.dataset.kind = els.length ? "ok" : "warn";
   const far = els.length ? Math.max(radius / 1000, Math.ceil(els[els.length - 1].d)) : radius / 1000;
@@ -113,25 +115,62 @@ function drawMap(els, cat) {
 }
 
 // ---------- Red Solidaria ----------
+// El mensaje se arma acá y lo envía la PERSONA desde su WhatsApp/teléfono: no hay servidor intermedio
+// y nada se marca como "enviado". Los destinos salen del directorio verificado (centers.js) y de
+// lugares cercanos de OpenStreetMap que tengan un WhatsApp cargado.
+const clean = s => String(s || "").replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, " ").replace(/\s+/g, " ").trim();
+
+function destinations(modo, tipo, text) {
+  const enc = encodeURIComponent(text);
+  const rows = centersFor(modo, tipo).map(c => {
+    const wa = c.whatsapp && waNumber(c.whatsapp);
+    const tels = c.phones.map(p => { const t = telNumber(p.n); return t ? `<a class="hp-btn" href="tel:${t}" title="${esc(p.label)}">📞 ${esc(p.n)}</a>` : ""; }).join("");
+    return `<div class="hp-item rs-to">
+      <span class="hp-ico">${c.id === "sen" ? "🛟" : "➕"}</span>
+      <div class="hp-main"><b>${esc(c.name)}</b><small>${esc(c.area)} · ${esc(c.note)}</small>
+        <small class="hp-src">Contacto publicado por la institución · fuente: ${esc(c.source)} · verificado ${CHECKED}</small>
+        ${c.phones.map(p => `<small class="muted">${esc(p.n)}: ${esc(p.label)}</small>`).join("")}</div>
+      <div class="hp-act">${wa ? `<a class="hp-btn hp-wa" target="_blank" rel="noopener noreferrer" data-to="${esc(c.id)}" href="https://wa.me/${wa}?text=${enc}">Enviar por WhatsApp</a>` : ""}${tels}<a class="hp-btn" target="_blank" rel="noopener noreferrer" href="${esc(c.url)}">Web ↗</a></div>
+    </div>`;
+  });
+  const near = (H.near || []).filter(e => waNumber(e.t["contact:whatsapp"] || e.t.whatsapp)).slice(0, 5).map(e => {
+    const wa = waNumber(e.t["contact:whatsapp"] || e.t.whatsapp);
+    return `<div class="hp-item rs-to"><span class="hp-ico">📍</span><div class="hp-main"><b>${esc(e.t.name || "Lugar cercano")}</b>
+      <small>${e.d.toFixed(1)} km · WhatsApp cargado en OpenStreetMap (no verificado por CLIMA PY)</small></div>
+      <div class="hp-act"><a class="hp-btn hp-wa" target="_blank" rel="noopener noreferrer" href="https://wa.me/${wa}?text=${enc}">Enviar por WhatsApp</a></div></div>`;
+  });
+  const emerg = modo === "necesito" ? `<div class="rs-emerg"><b>¿Hay peligro inmediato para personas?</b> Llamá ya: ${EMERGENCY.map(x => `<a class="hp-btn" href="tel:${x.n}">${x.n} · ${esc(x.label)}</a>`).join(" ")}</div>` : "";
+  const none = rows.length || near.length ? "" : `<div class="al-empty">Todavía no tenemos un centro verificado que reciba «${esc(tipo)}» por mensaje. Compartilo con vecinos, tu parroquia o comisión vecinal.</div>`;
+  const body = encodeURIComponent(`Nombre del centro:\nCiudad / zona que cubre:\nTipo de ayuda que recibe o da:\nWhatsApp / teléfono:\nPágina oficial donde está publicado ese contacto (obligatorio):\n`);
+  const suggest = `<small class="muted">¿Conocés un centro que falte? <a target="_blank" rel="noopener noreferrer" href="${SUGGEST_URL}?title=${encodeURIComponent("Sumar centro de ayuda")}&body=${body}">Proponelo</a> (solo lo agregamos si el contacto está publicado por la propia institución).</small>`;
+  return `${emerg}<b class="rs-to-t">Enviar a centros que reciben esto</b>${rows.join("")}${near.join("")}${none}${suggest}`;
+}
+
 function solidarity() {
   const f = $("rsForm");
   f.addEventListener("submit", e => {
     e.preventDefault();
     const fd = new FormData(f);
-    const tipo = fd.get("tipo"), qty = fd.get("detalle").trim(), zona = fd.get("zona").trim() || (H.place ? H.place.name : "");
-    const contacto = fd.get("contacto").trim();
+    const tipo = clean(fd.get("tipo")), qty = clean(fd.get("detalle")), zona = clean(fd.get("zona")) || (H.place ? H.place.name : "");
+    const contacto = clean(fd.get("contacto"));
     if (!qty || !zona) { $("rsMsg").textContent = "Completá qué se necesita y la zona."; return; }
-    const kind = fd.get("modo") === "ofrezco" ? "OFREZCO AYUDA" : "NECESITO AYUDA";
-    const text = `🤝 RED SOLIDARIA · ${kind}\nTipo: ${tipo}\nDetalle: ${qty}\nZona: ${zona}${contacto ? "\nContacto: " + contacto : ""}\n\n(Mensaje generado con CLIMA PY. Verificá siempre antes de enviar o recibir ayuda.)`;
+    const modo = fd.get("modo") === "ofrezco" ? "ofrezco" : "necesito";
+    const kind = modo === "ofrezco" ? "OFREZCO AYUDA / DONACIÓN" : "NECESITO AYUDA";
+    const gps = H.place && H.place.lat ? `\nUbicación aproximada: https://maps.google.com/?q=${H.place.lat.toFixed(4)},${H.place.lon.toFixed(4)}` : "";
+    const text = `🤝 RED SOLIDARIA · ${kind}\nTipo: ${tipo}\nDetalle: ${qty}\nZona: ${zona}${gps}${contacto ? "\nContacto: " + contacto : ""}\n\n(Mensaje preparado con CLIMA PY · climaxpy.netlify.app)`;
     $("rsPreview").textContent = text;
     $("rsShare").hidden = false;
+    $("rsShare").textContent = "Compartir con vecinos / grupos…";
     $("rsShare").onclick = () => {
       if (navigator.share) navigator.share({ text }).catch(() => {});
       else window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener");
     };
     $("rsWa").href = "https://wa.me/?text=" + encodeURIComponent(text);
+    $("rsWa").textContent = "WhatsApp (elegir contacto)";
     $("rsWa").hidden = false;
-    $("rsMsg").textContent = "Mensaje listo. Todavía no se envió: elegí a quién mandarlo.";
+    $("rsTo").innerHTML = destinations(modo, tipo, text);
+    $("rsTo").hidden = false;
+    $("rsMsg").textContent = "Mensaje listo. Todavía NO se envió: al tocar un botón se abre tu WhatsApp con el texto y lo enviás vos.";
   });
 }
 
@@ -144,8 +183,8 @@ async function init() {
   solidarity();
   whenVisible($("ayuda"), async () => {
     H.started = true;
-    loadStyle("https://unpkg.com/leaflet@1.9.4/dist/leaflet.css");
-    try { await loadScript("https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"); } catch (_) { $("hpMap").hidden = true; }
+    loadStyle("/vendor/leaflet/leaflet.css");
+    try { await loadScript("/vendor/leaflet/leaflet.js"); } catch (_) { $("hpMap").hidden = true; }
     load();
   }, "300px");
 }

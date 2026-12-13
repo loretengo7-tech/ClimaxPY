@@ -1,7 +1,8 @@
 // Carga diferida de bibliotecas externas. Si fallan, la app principal sigue funcionando.
 const loaded = new Map();
 
-export function loadScript(src, timeout = 15000) {
+// integrity (SRI): si el archivo de un CDN fue alterado, el navegador se niega a ejecutarlo.
+export function loadScript(src, timeout = 15000, integrity = "") {
   if (loaded.has(src)) return loaded.get(src);
   const p = new Promise((resolve, reject) => {
     const s = document.createElement("script");
@@ -9,6 +10,7 @@ export function loadScript(src, timeout = 15000) {
     s.src = src;
     s.async = true;
     s.crossOrigin = "anonymous";
+    if (integrity) s.integrity = integrity;
     s.onload = () => { clearTimeout(timer); resolve(); };
     s.onerror = () => { clearTimeout(timer); reject(new Error("No se pudo cargar: " + src)); };
     document.head.appendChild(s);

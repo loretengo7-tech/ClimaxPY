@@ -128,3 +128,8 @@
 @media (max-width:900px){.rx-grid,.wg-grid{grid-template-columns:1fr}.sl-grid{grid-template-columns:1fr}.es-grid{grid-template-columns:1fr}.rk-row{grid-template-columns:26px 1fr 54px}.rk-bar{display:none}}
 .am-more{margin:-8px 0 16px;padding-left:18px;font-size:14px;line-height:1.45;color:#ffd0d6;max-height:30vh;overflow:auto}.am-more li{margin-bottom:6px}
 .alarm-modal[hidden]{display:none}
+.rs-tolist{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.rs-to-t{margin-top:6px}
+.rs-emerg{padding:10px 12px;border-radius:12px;background:rgba(220,60,60,.12);border:1px solid rgba(220,60,60,.35);display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+.hp-wa{background:#1f7a47;border-color:#2aa760}
+.rs-to .hp-main small{display:block}

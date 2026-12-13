@@ -4,7 +4,7 @@ import { loadScript, loadStyle, whenVisible, } from "./loader.js";
 import { fetchJSON } from "./api.js";
 import { esc } from "./weather.js";
 
-const LEAFLET = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+const LEAFLET = "/vendor/leaflet/leaflet.js";
 const $ = id => document.getElementById(id);
 const M = { map: null, cities: [], onPick: null, marker: null, radar: null, radarOn: false, cityLayer: null, temps: {} };
 
@@ -29,7 +29,7 @@ export function initMap(cities, onPick) {
 
 async function start() {
   const el = $("map");
-  loadStyle("https://unpkg.com/leaflet@1.9.4/dist/leaflet.css");
+  loadStyle("/vendor/leaflet/leaflet.css");
   try { await loadScript(LEAFLET); }
   catch (_) { el.innerHTML = '<div class="map-fallback">El mapa no está disponible ahora. El pronóstico sigue funcionando.</div>'; return; }
   const L = window.L;

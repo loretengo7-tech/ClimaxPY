@@ -90,3 +90,8 @@ DMH (ríos, avisos), aviationweather.gov (METAR) y Overpass no envían CORS. Net
 2. Crear un canal y agregar el bot como administrador.
 3. En GitHub → Settings → Secrets → Actions: `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` (ej. `@micanal`).
 4. Opcional: poner el link del canal en `TELEGRAM_URL` dentro de `js/xutil.js`.
+
+## v11 — Ayuda solidaria con envío a centros + seguridad
+- **Red Solidaria**: el mensaje armado se puede mandar directo por WhatsApp a centros verificados (`js/centers.js`): Cruz Roja Paraguaya para donaciones (contactos publicados en cruzroja.org.py) y SEN (línea 24 h, solo llamada) para pedir asistencia. También 911/132/141 y lugares cercanos de OpenStreetMap con WhatsApp cargado (marcados como no verificados). El envío lo hace la persona desde su teléfono.
+- Para sumar un centro: botón «Proponelo» → issue en GitHub. Solo se agrega si el contacto está publicado por la propia institución.
+- **Seguridad**: Leaflet servido desde el propio sitio (`/vendor/leaflet`), SRI para globe.gl, HSTS, COOP, CSP con `form-action`/`upgrade-insecure-requests`, Permissions-Policy más estricta, limpieza de caracteres de control en los mensajes y `/.well-known/security.txt`.

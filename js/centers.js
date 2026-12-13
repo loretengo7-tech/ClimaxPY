@@ -1,0 +1,63 @@
+// DIRECTORIO VERIFICADO DE CENTROS DE AYUDA
+// Solo se listan contactos publicados por la propia institución, con fuente y fecha de verificación.
+// Para sumar un centro: pedir que lo publique en su web oficial y abrir un "issue" en GitHub (botón en la app).
+// NUNCA agregar números sacados de redes de terceros, grupos o directorios no oficiales.
+
+export const CHECKED = "2026-12-13";
+
+// kinds: tipos de ayuda (coinciden con las opciones del formulario Red Solidaria)
+// modes: "necesito" (la persona pide ayuda) y/o "ofrezco" (la persona dona)
+export const CENTERS = [
+  {
+    id: "cruzroja",
+    name: "Cruz Roja Paraguaya · Sede nacional",
+    area: "Todo el país (sede en Asunción)",
+    modes: ["ofrezco"],
+    kinds: ["Agua", "Alimentos", "Ropa / abrigo", "Medicamentos", "Otro"],
+    whatsapp: "595985512658",
+    phones: [
+      { n: "0985493664", label: "Sede · Brasil 216 c/ José Berges · 08:00 a 16:00" },
+      { n: "021204616", label: "Manuel Gondra y Andrés Barbero · 06:00 a 18:00" }
+    ],
+    url: "https://www.cruzroja.org.py/dona/",
+    note: "Recibe donaciones de artículos nuevos y de segunda mano en su sede.",
+    source: "cruzroja.org.py (inicio, Contactanos y Doná)"
+  },
+  {
+    id: "sen",
+    name: "Secretaría de Emergencia Nacional (SEN)",
+    area: "Todo el país · emergencias y asistencia a afectados",
+    modes: ["necesito"],
+    kinds: ["Agua", "Alimentos", "Ropa / abrigo", "Medicamentos", "Transporte", "Alojamiento / evacuación", "Mano de obra / limpieza", "Otro"],
+    whatsapp: null, // no encontramos un WhatsApp publicado por la SEN: solo llamada
+    phones: [{ n: "0986111001", label: "Línea de emergencias 24 h" }],
+    url: "https://sen.gov.py/",
+    note: "Para pedir asistencia por inundaciones, temporales o incendios. No pudimos confirmar si atiende por WhatsApp.",
+    source: "sen.gov.py y cuenta oficial @senparaguay (según buscador; su web no abrió desde nuestro verificador)"
+  }
+];
+
+export const EMERGENCY = [
+  { n: "911", label: "Policía / emergencias" },
+  { n: "132", label: "Bomberos" },
+  { n: "141", label: "Emergencias médicas (SEME)" }
+];
+
+export const SUGGEST_URL = "https://github.com/loretengo7-tech/ClimaxPY/issues/new";
+
+/** Solo dígitos; WhatsApp exige formato internacional sin "+". */
+export function waNumber(raw) {
+  let d = String(raw || "").replace(/\D/g, "");
+  if (d.startsWith("00")) d = d.slice(2);
+  if (d.startsWith("0")) d = "595" + d.slice(1);
+  return /^595\d{8,10}$/.test(d) ? d : null;
+}
+
+export function telNumber(raw) {
+  const d = String(raw || "").replace(/[^\d+]/g, "");
+  return /^\+?\d{3,15}$/.test(d) ? d : null;
+}
+
+export function centersFor(modo, tipo) {
+  return CENTERS.filter(c => c.modes.includes(modo) && c.kinds.includes(tipo));
+}

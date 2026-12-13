@@ -34,7 +34,7 @@ function webglOk() {
 async function startGlobe(host) {
   setGlobeStatus("Cargando globo 3D…", "wait");
   if (!webglOk()) { host.innerHTML = fallbackMsg("Este dispositivo no admite WebGL. La animación satelital de abajo sigue disponible."); setGlobeStatus("3D no disponible", "err"); return; }
-  try { await loadScript(GLOBE_JS, 20000); }
+  try { await loadScript(GLOBE_JS, 20000, "sha384-1uolMBZ25k3zJcNwCLEv49+L+m2dZudqAzsoSAJfQTzDCSBxJzrMuZ2dkp/5JKiT"); }
   catch (e) { host.innerHTML = fallbackMsg("No se pudo descargar el motor 3D. El pronóstico y el satélite siguen funcionando."); setGlobeStatus("3D no disponible", "err"); return; }
   try {
     const g = window.Globe({ animateIn: true })(host)

@@ -134,6 +134,13 @@ async function setup(ctx, opts = {}) {
   await page.fill('#rsForm [name=detalle]', 'agua para 4 personas'); await page.fill('#rsForm [name=zona]', 'Barrio Chacarita');
   await page.click('#rsForm button[type=submit]');
   ok(/NECESITO AYUDA/.test(await page.textContent('#rsPreview')) && /no se envió/i.test(await page.textContent('#rsMsg')), 'Red Solidaria · mensaje preparado sin simular envío');
+  { const to = await page.evaluate(() => ({ sen: /0986111001/.test(document.getElementById('rsTo').textContent), e911: !!document.querySelector('#rsTo a[href="tel:911"]'), sugg: !!document.querySelector('#rsTo a[href*="issues/new"]') }));
+    ok(to.sen && to.e911 && to.sugg, 'Red Solidaria · necesito → SEN, 911 y "proponer centro": ' + JSON.stringify(to)); }
+  await page.check('#rsForm input[value=ofrezco]'); await page.selectOption('#rsForm [name=tipo]', 'Ropa / abrigo');
+  await page.click('#rsForm button[type=submit]');
+  { const wa = await page.getAttribute('#rsTo a.hp-wa[data-to=cruzroja]', 'href').catch(() => null);
+    ok(wa && wa.startsWith('https://wa.me/595985512658?text=') && decodeURIComponent(wa).includes('Ropa / abrigo'), 'Red Solidaria · ofrezco ropa → WhatsApp Cruz Roja con mensaje armado'); }
+  { const ldr = await page.evaluate(() => [...document.scripts].map(s => s.src).filter(s => s.includes('leaflet'))); ok(ldr.length && ldr.every(s => s.includes('/vendor/leaflet/')), 'Leaflet servido desde el propio sitio: ' + ldr.join(',')); }
   // Reportes
   await page.evaluate(() => document.getElementById('reportes').scrollIntoView());
   await page.waitForSelector('#rpMap.leaflet-container', { timeout: 20000 }).catch(() => {});

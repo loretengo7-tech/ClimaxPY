@@ -85,8 +85,8 @@ async function loadEonet() {
 }
 
 async function start() {
-  loadStyle("https://unpkg.com/leaflet@1.9.4/dist/leaflet.css");
-  try { await loadScript("https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"); }
+  loadStyle("/vendor/leaflet/leaflet.css");
+  try { await loadScript("/vendor/leaflet/leaflet.js"); }
   catch (_) { $("rpMap").innerHTML = '<div class="map-fallback">Mapa no disponible. Podés reportar igual usando tu ubicación.</div>'; }
   const L = window.L;
   if (L) {

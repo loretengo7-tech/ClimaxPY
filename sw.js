@@ -1,8 +1,8 @@
 // CLIMA PY — Service Worker v3.
 // Red primero para la app (HTML/JS/CSS): una versión nueva publicada en Netlify llega siempre.
 // La caché solo se usa sin conexión. Las APIs meteorológicas NUNCA se guardan aquí.
-const CACHE = "clima-py-v10";
-const CORE = ["/", "/index.html", "/css/app.css?v=4", "/css/alerts.css?v=1", "/css/platform.css?v=3", "/css/extras.css?v=4", "/js/app.js?v=7", "/js/api.js", "/js/weather.js", "/js/charts.js", "/js/map.js", "/js/space.js", "/js/fx.js", "/js/loader.js", "/js/xutil.js", "/js/rules.js", "/js/alerts.js?v=3", "/js/precision.js?v=3", "/js/rivers.js?v=1", "/js/help.js?v=2", "/js/reports.js?v=1", "/js/live.js?v=1", "/js/notify.js?v=1", "/js/ensemble.js?v=1", "/js/air.js?v=1", "/js/agro.js?v=1", "/js/emergency.js?v=2", "/js/alarm.js?v=2", "/js/lightning.js?v=1", "/js/ranking.js?v=1", "/js/life.js?v=1", "/js/i18n.js?v=1", "/js/radio.js?v=1", "/js/widgetgen.js?v=1", "/manifest.webmanifest", "/icon.svg"];
+const CACHE = "clima-py-v11";
+const CORE = ["/", "/index.html", "/css/app.css?v=4", "/css/alerts.css?v=1", "/css/platform.css?v=3", "/css/extras.css?v=5", "/js/app.js?v=7", "/js/api.js", "/js/weather.js", "/js/charts.js", "/js/map.js", "/js/space.js", "/js/fx.js", "/js/loader.js", "/js/xutil.js", "/js/rules.js", "/js/centers.js", "/vendor/leaflet/leaflet.js", "/vendor/leaflet/leaflet.css", "/js/alerts.js?v=3", "/js/precision.js?v=3", "/js/rivers.js?v=1", "/js/help.js?v=3", "/js/reports.js?v=1", "/js/live.js?v=1", "/js/notify.js?v=1", "/js/ensemble.js?v=1", "/js/air.js?v=1", "/js/agro.js?v=1", "/js/emergency.js?v=2", "/js/alarm.js?v=2", "/js/lightning.js?v=1", "/js/ranking.js?v=1", "/js/life.js?v=1", "/js/i18n.js?v=1", "/js/radio.js?v=1", "/js/widgetgen.js?v=1", "/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", e => {
   self.skipWaiting();

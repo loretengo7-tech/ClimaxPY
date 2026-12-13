@@ -1,0 +1,5 @@
+# ¿Encontraste un problema de seguridad en CLIMA PY? Avisanos en forma privada.
+Contact: https://github.com/loretengo7-tech/ClimaxPY/security/advisories/new
+Expires: 2027-12-31T23:59:59Z
+Preferred-Languages: es, en
+Canonical: https://climaxpy.netlify.app/.well-known/security.txt
