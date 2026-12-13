@@ -9,13 +9,13 @@ import { whenVisible, loadScript, loadStyle } from "./loader.js";
 const $ = id => document.getElementById(id);
 const ENDPOINTS = ["https://overpass-api.de/api/interpreter", "/proxy/overpass", "https://overpass.private.coffee/api/interpreter"];
 const CATS = {
-  hospital: { label: "Hospitales", q: '["amenity"="hospital"]', ico: "🏥" },
-  clinic: { label: "Centros de salud", q: '["amenity"~"^(clinic|doctors)$"]', ico: "🩺" },
-  pharmacy: { label: "Farmacias", q: '["amenity"="pharmacy"]', ico: "💊" },
-  fire: { label: "Bomberos", q: '["amenity"="fire_station"]', ico: "🚒" },
-  police: { label: "Comisarías", q: '["amenity"="police"]', ico: "🚓" },
-  shelter: { label: "Refugios / evacuación", q: '["social_facility"~"shelter"]', q2: '["emergency"="assembly_point"]', ico: "🏠" },
-  water: { label: "Agua potable", q: '["amenity"="drinking_water"]', ico: "💧" }
+  hospital: { label: "Hospitales", q: '["amenity"="hospital"]', q2: '["healthcare"="hospital"]', ico: "🏥", g: "hospital" },
+  clinic: { label: "Centros de salud", q: '["amenity"~"^(clinic|doctors)$"]', q2: '["healthcare"~"^(clinic|centre|doctor)$"]', ico: "🩺", g: "centro de salud" },
+  pharmacy: { label: "Farmacias", q: '["amenity"="pharmacy"]', ico: "💊", g: "farmacia" },
+  fire: { label: "Bomberos", q: '["amenity"="fire_station"]', ico: "🚒", g: "bomberos" },
+  police: { label: "Comisarías", q: '["amenity"="police"]', ico: "🚓", g: "comisaría" },
+  shelter: { label: "Refugios / evacuación", q: '["social_facility"~"shelter"]', q2: '["emergency"="assembly_point"]', ico: "🏠", g: "refugio" },
+  water: { label: "Agua potable", q: '["amenity"="drinking_water"]', ico: "💧", g: "agua potable" }
 };
 const H = { place: null, cat: "hospital", cache: {}, req: 0, map: null, layer: null };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -29,7 +29,10 @@ async function overpass(query) {
     try {
       const r = await fetch(ep, { method: "POST", body: "data=" + encodeURIComponent(query), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: c.signal });
       if (!r.ok) throw new Error("HTTP " + r.status);
-      return await r.json();
+      const j = await r.json();
+      // Overpass a veces responde 200 con "remark" (timeout / sobrecarga) y sin elementos: es un error, no "0 lugares".
+      if (j.remark && !(j.elements || []).length) throw new Error(j.remark);
+      return j;
     } catch (e) { last = e; } finally { clearTimeout(t); }
   }
   throw last;
@@ -37,8 +40,9 @@ async function overpass(query) {
 
 async function load() {
   if (!H.place) return;
-  const my = ++H.req, cat = CATS[H.cat], radius = H.cat === "water" || H.cat === "pharmacy" ? 5000 : 20000;
-  const key = H.cat + H.place.lat.toFixed(2) + H.place.lon.toFixed(2);
+  const my = ++H.req, cat = CATS[H.cat];
+  let radius = H.cat === "water" || H.cat === "pharmacy" ? 5000 : 20000;
+  const key = "v2" + H.cat + H.place.lat.toFixed(2) + H.place.lon.toFixed(2);
   const st = $("hpState");
   document.querySelectorAll("[data-hcat]").forEach(b => b.classList.toggle("active", b.dataset.hcat === H.cat));
   let els = H.cache[key];
@@ -48,28 +52,38 @@ async function load() {
   if (!els) {
     st.dataset.kind = "loading"; st.textContent = "Buscando en OpenStreetMap…";
     $("hpList").innerHTML = '<div class="pp-wait"><span class="spinner"></span> Buscando cerca de ' + esc(H.place.name) + "…</div>";
-    const around = `(around:${radius},${H.place.lat},${H.place.lon})`;
-    const q = `[out:json][timeout:25];(nwr${cat.q}${around};${cat.q2 ? `nwr${cat.q2}${around};` : ""});out center meta 60;`;
-    try {
+    const ask = async rad => {
+      const around = `(around:${rad},${H.place.lat},${H.place.lon})`;
+      const q = `[out:json][timeout:25];(nwr${cat.q}${around};${cat.q2 ? `nwr${cat.q2}${around};` : ""});out center meta 60;`;
       const j = await overpass(q);
-      els = (j.elements || []).map(e => ({
+      return (j.elements || []).map(e => ({
         lat: e.lat || (e.center && e.center.lat), lon: e.lon || (e.center && e.center.lon), t: e.tags || {}, ts: e.timestamp, id: e.type + "/" + e.id
       })).filter(e => e.lat);
-      H.cache[key] = els;
-      try { localStorage.setItem("climapy:help:" + key, JSON.stringify({ at: Date.now(), els })); } catch (_) {}
+    };
+    try {
+      els = await ask(radius);
+      if (!els.length && my === H.req) { radius = 60000; st.textContent = "Ampliando búsqueda a 60 km…"; els = await ask(radius); }
+      if (els.length) {
+        H.cache[key] = els;
+        try { localStorage.setItem("climapy:help:" + key, JSON.stringify({ at: Date.now(), els })); } catch (_) {}
+      }
     } catch (e) {
       if (my !== H.req) return;
       st.dataset.kind = "error"; st.textContent = "OpenStreetMap no respondió";
       $("hpList").innerHTML = '<div class="al-empty">No se pudo consultar ahora. <button class="link" id="hpRetry">Reintentar</button> · En emergencia llamá al <a href="tel:911">911</a>.</div>';
       $("hpRetry").onclick = load;
+      $("hpList").insertAdjacentHTML("afterbegin", `<div class="hp-gbar"><a class="hp-btn hp-google" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cat.g + " cerca de " + H.place.lat.toFixed(4) + "," + H.place.lon.toFixed(4))}">Buscar en Google Maps ↗</a></div>`);
       return;
     }
   }
   if (my !== H.req) return;
   els = els.map(e => ({ ...e, d: km(H.place.lat, H.place.lon, e.lat, e.lon) })).sort((a, b) => a.d - b.d);
   st.dataset.kind = els.length ? "ok" : "warn";
-  st.textContent = `${els.length} lugar(es) a menos de ${radius / 1000} km`;
-  $("hpList").innerHTML = els.length ? els.slice(0, 25).map(e => {
+  const far = els.length ? Math.max(radius / 1000, Math.ceil(els[els.length - 1].d)) : radius / 1000;
+  st.textContent = `${els.length} lugar(es) a menos de ${far} km`;
+  const gUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cat.g + " cerca de " + H.place.lat.toFixed(4) + "," + H.place.lon.toFixed(4))}`;
+  const gBtn = `<a class="hp-btn hp-google" target="_blank" rel="noopener noreferrer" href="${gUrl}">Buscar ${esc(cat.label.toLowerCase())} en Google Maps ↗</a>`;
+  $("hpList").innerHTML = `<div class="hp-gbar">${gBtn}<small>Abre Google Maps con datos actualizados de Google (fuera de esta app).</small></div>` + (els.length ? els.slice(0, 25).map(e => {
     const t = e.t, phone = t.phone || t["contact:phone"] || t["emergency:phone"];
     const addr = [t["addr:street"], t["addr:housenumber"], t["addr:city"]].filter(Boolean).join(" ");
     return `<div class="hp-item">
@@ -79,7 +93,7 @@ async function load() {
         <small class="hp-src">Dato de OpenStreetMap · editado ${e.ts ? new Date(e.ts).toLocaleDateString("es-PY") : "s/f"} · verificá antes de ir</small></div>
       <div class="hp-act">${phone ? `<a href="tel:${esc(phone.replace(/[^\d+]/g, ""))}" class="hp-btn">Llamar</a>` : ""}<a class="hp-btn" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?api=1&destination=${e.lat},${e.lon}">Cómo llegar</a></div>
     </div>`;
-  }).join("") : `<div class="al-empty">No hay ${cat.label.toLowerCase()} cargados en OpenStreetMap cerca de ${esc(H.place.name)}. ${H.cat === "shelter" ? "Los refugios temporales los habilita la SEN o el municipio durante cada emergencia: consultá sus canales oficiales." : "Podés sumarlos en openstreetmap.org para ayudar a otros."}</div>`;
+  }).join("") : `<div class="al-empty">No hay ${cat.label.toLowerCase()} cargados en OpenStreetMap cerca de ${esc(H.place.name)}. ${H.cat === "shelter" ? "Los refugios temporales los habilita la SEN o el municipio durante cada emergencia: consultá sus canales oficiales." : "Podés sumarlos en openstreetmap.org para ayudar a otros."}</div>`);
   drawMap(els.slice(0, 25), cat);
 }
 

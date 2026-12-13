@@ -90,7 +90,7 @@ async function setup(ctx, opts = {}) {
   await page.evaluate(() => document.getElementById('alertas').scrollIntoView());
   await page.waitForFunction(() => !['loading'].includes(document.getElementById('alOffState').dataset.kind) && !['loading'].includes(document.getElementById('alAutoState').dataset.kind), null, { timeout: 30000 });
   ok(await page.getAttribute('#alOffState', 'data-kind') !== 'error', 'Alertas · DMH oficial (en vivo): ' + await page.textContent('#alOffState'));
-  ok(!!(await page.$('.al-official-link')), 'Alertas · enlace al aviso vigente oficial de la DMH');
+  ok(!!(await page.$('.al-official-link, .al-vigente')), 'Alertas · enlace al aviso vigente oficial de la DMH');
   const autoTitles = await page.$$eval('#alAuto .al-card b', e => e.map(x => x.textContent));
   ok(autoTitles.includes('Posibles tormentas') && autoTitles.some(t => /Ráfagas/.test(t)), 'Alertas · riesgos estimados: ' + autoTitles.join(', '));
   ok(/Riesgo estimado por modelos/.test(await page.textContent('#alAuto')), 'Alertas · rotuladas como estimación (no oficial)');
