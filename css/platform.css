@@ -127,3 +127,4 @@
 .hp-gbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:10px 12px;margin-bottom:8px;border-radius:12px;background:rgba(66,133,244,.12);border:1px solid rgba(66,133,244,.35)}
 .hp-gbar small{opacity:.7;font-size:.75rem}
 .hp-google{background:#4285f4!important;color:#fff!important;border-color:#4285f4!important}
+.pp-cal{margin-top:10px;font-size:12px;color:var(--muted);line-height:1.45}.pp-cal b{color:var(--text)}

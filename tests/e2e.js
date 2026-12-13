@@ -84,12 +84,12 @@ async function setup(ctx, opts = {}) {
   ok((await page.$$('#hourRow .hr')).length === 25, 'Pronóstico horario: 25 columnas (ahora + 24 h)');
   ok((await page.$$('#days .day')).length === 7, 'Pronóstico 7 días: 7 filas');
   ok((await page.textContent('#hourRow .hr time')) === 'Ahora', 'Primera hora etiquetada "Ahora"');
-  await page.waitForFunction(() => document.getElementById('modelState').textContent.includes('3/3'), null, { timeout: 15000 });
-  ok(true, 'Modelos ECMWF/GFS/ICON: 3/3 disponibles');
+  await page.waitForFunction(() => document.getElementById('modelState').textContent.includes('6/6'), null, { timeout: 15000 });
+  ok(true, 'Modelos: 6/6 disponibles');
   ok(!!(await page.$('#modelChart svg path.c-line')), 'Gráfico de comparación de modelos dibujado');
   const fc = calls.find(c => c.includes('current='));
   ok(fc && fc.includes('timeformat=unixtime') && fc.includes('timezone=auto'), 'URL de pronóstico con timezone=auto y timeformat=unixtime');
-  ok(['ecmwf_ifs025', 'gfs_seamless', 'icon_seamless'].every(m => calls.some(c => c.includes('models=' + m))), 'Se consultan los 3 modelos por separado');
+  ok(['ecmwf_ifs025', 'gfs_seamless', 'icon_seamless', 'ecmwf_aifs025_single', 'gfs_graphcast025', 'gem_seamless'].every(m => calls.some(c => c.includes('models=' + m))), 'Se consultan los 3 modelos por separado');
   await page.screenshot({ path: OUT + '/desktop-hero.png' });
   // Alertas (DMH en vivo + estimación automática)
   await page.evaluate(() => document.getElementById('alertas').scrollIntoView());
@@ -232,8 +232,8 @@ async function setup(ctx, opts = {}) {
   // 5) Falla una API secundaria (GFS 500)
   ({ ctx, page } = await mk({ failModel: 'gfs_seamless' }));
   await page.goto(BASE);
-  await page.waitForFunction(() => document.getElementById('modelState').textContent.includes('/3 disponibles'), null, { timeout: 30000 });
-  ok((await page.textContent('#modelState')) === '2/3 disponibles' && (await page.getAttribute('#m-gfs', 'data-state')) === 'error' && (await page.$$('#days .day')).length === 7, 'GFS falla → ECMWF e ICON siguen; pronóstico principal intacto');
+  await page.waitForFunction(() => document.getElementById('modelState').textContent.includes('/6 disponibles'), null, { timeout: 30000 });
+  ok((await page.textContent('#modelState')) === '5/6 disponibles' && (await page.getAttribute('#m-gfs', 'data-state')) === 'error' && (await page.$$('#days .day')).length === 7, 'GFS falla → los otros 5 modelos siguen; pronóstico principal intacto');
   ok(!!(await page.$('#m-gfs [data-retry-model]')), 'Botón Reintentar en el modelo caído');
   await ctx.close();
 

@@ -1,0 +1,125 @@
+// CLIMA PY · calibración automática (corre cada hora en GitHub Actions, sin servidor propio).
+//
+// 1. Lee las observaciones METAR reales de Paraguay y alrededores (NOAA Aviation Weather Center).
+// 2. Compara cada observación con lo que cada modelo había pronosticado para esa hora (guardado en
+//    corridas anteriores, a +6, +12 y +24 h de anticipación).
+// 3. Guarda los nuevos pronósticos de los 6 modelos para cada estación (Open-Meteo, 1 sola consulta).
+// 4. Con los últimos 45 días calcula, por modelo y por estación, el error medio (MAE) y el sesgo.
+// El resultado (calibration.json) lo lee la app para CLIMA PY+. No se inventa ningún dato:
+// si una fuente falla, esa hora simplemente no suma comparaciones.
+//
+// Uso: node scripts/calibrate.mjs <carpeta-de-datos>
+// Pruebas: OM_MOCK=1 usa pronósticos sintéticos; NOW=<unix> simula otra hora.
+import fs from "node:fs";
+import path from "node:path";
+
+const DIR = process.argv[2] || "data";
+const NOW = +process.env.NOW || Math.floor(Date.now() / 1000);
+const KEEP_DAYS = 45;
+const LEADS = [6, 12, 24];
+const MODELS = { ecmwf: "ecmwf_ifs025", gfs: "gfs_seamless", icon: "icon_seamless", aifs: "ecmwf_aifs025_single", graphcast: "gfs_graphcast025", gem: "gem_seamless" };
+const UA = { "User-Agent": "CLIMA-PY-calibration/1.0 (GitHub Actions)" };
+
+const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(path.join(DIR, f), "utf8")); } catch { return d; } };
+const wr = (f, v) => fs.writeFileSync(path.join(DIR, f), JSON.stringify(v));
+const num = v => typeof v === "number" && isFinite(v);
+const r1 = v => Math.round(v * 10) / 10;
+
+async function get(url, tries = 3) {
+  let last;
+  for (let i = 0; i < tries; i++) {
+    try {
+      const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(30000) });
+      if (r.ok) return await r.json();
+      last = new Error(url.split("?")[0] + " → HTTP " + r.status + " " + (await r.text()).slice(0, 120));
+      if (r.status < 500 && r.status !== 429) break;
+    } catch (e) { last = e; }
+    await new Promise(r => setTimeout(r, 4000 * (i + 1)));
+  }
+  throw last;
+}
+
+async function main() {
+  fs.mkdirSync(DIR, { recursive: true });
+  const log = [];
+
+  // 1) Observaciones
+  const metar = await get("https://aviationweather.gov/api/data/metar?" + new URLSearchParams({ bbox: "-28.5,-63,-19,-53.5", format: "json", hours: "3" }));
+  const obs = {};
+  for (const m of Array.isArray(metar) ? metar : []) {
+    if (!num(m.temp) || !num(m.lat) || !m.icaoId) continue;
+    const t = Math.floor(Date.parse(m.reportTime) / 1000);
+    if (!obs[m.icaoId] || t > obs[m.icaoId].t) obs[m.icaoId] = { id: m.icaoId, lat: m.lat, lon: m.lon, elev: m.elev, t, temp: m.temp, name: m.name };
+  }
+  const stations = Object.values(obs).filter(o => NOW - o.t < 3 * 3600);
+  log.push(`estaciones con observación reciente: ${stations.length}`);
+
+  // 2) Comparar pronósticos pendientes con observaciones
+  let pending = rd("pending.json", []);
+  let pairs = rd("pairs.json", []);
+  const still = [];
+  let matched = 0;
+  for (const p of pending) {
+    const o = obs[p.st];
+    if (o && Math.abs(o.t - p.v) <= 35 * 60) { pairs.push([p.st, p.v, p.l, o.temp, p.m]); matched++; }
+    else if (NOW - p.v < 2 * 3600) still.push(p);
+  }
+  pending = still;
+  log.push(`comparaciones nuevas: ${matched}`);
+
+  // 3) Nuevos pronósticos (una consulta multi-punto y multi-modelo)
+  if (stations.length) {
+    const hourNow = Math.floor(NOW / 3600) * 3600;
+    let fc = null;
+    if (process.env.OM_MOCK) {
+      fc = stations.map(s => ({ hourly: Object.assign({ time: Array.from({ length: 26 }, (_, i) => hourNow + i * 3600) },
+        ...Object.keys(MODELS).map((id, k) => ({ ["temperature_2m_" + MODELS[id]]: Array.from({ length: 26 }, () => r1(s.temp + (k - 2) * 0.6)) }))) }));
+    } else {
+      try {
+        const d = await get("https://api.open-meteo.com/v1/forecast?" + new URLSearchParams({
+          latitude: stations.map(s => s.lat.toFixed(3)).join(","), longitude: stations.map(s => s.lon.toFixed(3)).join(","),
+          elevation: stations.map(s => (num(s.elev) ? s.elev : "nan")).join(","),
+          hourly: "temperature_2m", models: Object.values(MODELS).join(","), forecast_hours: "26", timeformat: "unixtime"
+        }));
+        fc = Array.isArray(d) ? d : [d];
+      } catch (e) { log.push("Open-Meteo no respondió: " + e.message); }
+    }
+    if (fc) {
+      stations.forEach((s, i) => {
+        const h = fc[i] && fc[i].hourly; if (!h) return;
+        for (const L of LEADS) {
+          const v = hourNow + L * 3600, j = h.time.indexOf(v);
+          if (j < 0) continue;
+          const m = {};
+          for (const [id, api] of Object.entries(MODELS)) { const x = (h["temperature_2m_" + api] || [])[j]; if (num(x)) m[id] = r1(x); }
+          if (Object.keys(m).length && !pending.some(p => p.st === s.id && p.v === v && p.l === L)) pending.push({ st: s.id, v, l: L, m });
+        }
+      });
+    }
+  }
+
+  // 4) Calibración (ventana móvil)
+  pairs = pairs.filter(p => NOW - p[1] < KEEP_DAYS * 86400);
+  const agg = () => ({ n: 0, se: 0, ae: 0 });
+  const models = {}, st = {}, lead = {};
+  for (const [sid, , L, o, m] of pairs) {
+    for (const [id, v] of Object.entries(m)) {
+      const e = v - o;
+      for (const a of [models[id] ||= agg(), ((st[sid] ||= {})[id] ||= agg()), ((lead[id] ||= {})[L] ||= agg())]) { a.n++; a.se += e; a.ae += Math.abs(e); }
+    }
+  }
+  const fin = a => ({ n: a.n, bias: r1(a.se / a.n), mae: Math.round(a.ae / a.n * 100) / 100 });
+  const out = {
+    updated: new Date(NOW * 1000).toISOString(), days: KEEP_DAYS, pairs: pairs.length,
+    method: "Error = pronóstico del modelo − temperatura METAR observada, a +6/+12/+24 h. Ventana móvil de " + KEEP_DAYS + " días.",
+    models: Object.fromEntries(Object.entries(models).map(([id, a]) => [id, { ...fin(a), lead: Object.fromEntries(Object.entries(lead[id]).map(([L, b]) => [L, fin(b)])) }])),
+    stations: Object.fromEntries(Object.entries(st).map(([sid, ms]) => [sid, Object.fromEntries(Object.entries(ms).map(([id, a]) => [id, fin(a)]))]))
+  };
+  wr("pending.json", pending);
+  wr("pairs.json", pairs);
+  wr("calibration.json", out);
+  log.push(`pendientes: ${pending.length} · comparaciones totales: ${pairs.length}`);
+  if (Object.keys(out.models).length) log.push("MAE por modelo: " + Object.entries(out.models).sort((a, b) => a[1].mae - b[1].mae).map(([id, a]) => `${id} ${a.mae}° (sesgo ${a.bias > 0 ? "+" : ""}${a.bias}°)`).join(" · "));
+  console.log(log.join("\n"));
+}
+main().catch(e => { console.error(e); process.exit(1); });

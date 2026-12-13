@@ -69,3 +69,9 @@ DMH (ríos, avisos), aviationweather.gov (METAR) y Overpass no envían CORS. Net
 - **DMH/DINAC (oficial):** `https://www.meteorologia.gov.py/wp-json/wp/v2/` → `publish` (boletines especiales, ríos), `today_weather`, `sigmet`. CORS habilitado. El aviso vigente de `/avisos/` no está en la API: se enlaza.
 - **OMM Severe Weather Info Centre:** sin alertas de Paraguay y sin CORS, así que no se usa.
 - **Automático:** Open-Meteo, con criterios propios publicados en pantalla, no oficiales. No se estiman tornados, granizo, inundaciones ni sequías.
+
+## Precisión: 6 modelos + calibración automática
+- **Modelos** (`js/api.js`): ECMWF IFS, NOAA GFS, DWD ICON, **ECMWF AIFS** (IA), **GraphCast** (IA, Google DeepMind) y **GEM** (Canadá), todos vía Open-Meteo. Los identificadores se verificaron en el código fuente de Open-Meteo.
+- **Ajuste por altura** (`js/precision.js`): la temperatura de la estación se lleva a la altura del lugar con 0,65 °C cada 100 m.
+- **Calibración horaria** (`.github/workflows/calibracion.yml` + `scripts/calibrate.mjs`): cada hora GitHub Actions compara lo que pronosticó cada modelo (a +6, +12 y +24 h) con los METAR reales y calcula el error medio y el sesgo por modelo y por estación (últimos 45 días). El resultado queda en la rama `data` (`calibration.json`, un solo commit que se reemplaza) y la app lo lee desde raw.githubusercontent.com. CLIMA PY+ resta el sesgo propio de cada modelo en la estación y pondera con el error actual más el histórico. Si el archivo no existe o falla, la app funciona igual que antes.
+- **Ejecutarlo a mano:** pestaña Actions → "Calibración CLIMA PY+" → Run workflow.

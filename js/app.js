@@ -193,7 +193,7 @@ function loadModels() {
   const ctrl = new AbortController();
   state.modelCtrl = ctrl;
   state.modelData = {};
-  setSource("models", "loading", "Consultando 0/3");
+  setSource("models", "loading", "Consultando 0/" + MODELS.length);
   $("modelChart").innerHTML = '<div class="chart-wait"><span class="spinner"></span> Esperando modelos…</div>';
   $("spread").textContent = "";
   MODELS.forEach(m => loadOneModel(m, place, key, ctrl));
@@ -212,7 +212,7 @@ async function loadOneModel(m, place, key, ctrl) {
     if (i < 0) i = 0;
     // primera hora con dato numérico
     while (i < d.hourly.time.length && !num(d.hourly.temperature_2m[i])) i++;
-    state.modelData[m.id] = { tz: d.timezone, times: d.hourly.time, temps: d.hourly.temperature_2m, i };
+    state.modelData[m.id] = { tz: d.timezone, times: d.hourly.time, temps: d.hourly.temperature_2m, i, elev: d.elevation };
     card.dataset.state = "ok";
     card.querySelector("strong").textContent = num(d.hourly.temperature_2m[i]) ? Math.round(d.hourly.temperature_2m[i]) + "°" : "--°";
     card.querySelector("em").textContent = "Respondió · " + (i < d.hourly.time.length ? hourLabel(d.hourly.time[i], d.timezone) : "");
@@ -232,8 +232,8 @@ function updateModelsSummary() {
   // Para módulos independientes (CLIMA PY+): cuando terminaron todos los modelos.
   if (done.length === MODELS.length) document.dispatchEvent(new CustomEvent("climapy:models", { detail: { key: placeKey(state.place), models: Object.assign({}, state.modelData) } }));
   const ok = MODELS.filter(m => state.modelData[m.id]);
-  if (done.length < MODELS.length) setSource("models", "loading", `Respondieron ${ok.length}/3`);
-  else setSource("models", ok.length === 3 ? "ok" : ok.length ? "warn" : "error", `${ok.length}/3 disponibles`);
+  if (done.length < MODELS.length) setSource("models", "loading", `Respondieron ${ok.length}/${MODELS.length}`);
+  else setSource("models", ok.length === MODELS.length ? "ok" : ok.length ? "warn" : "error", `${ok.length}/${MODELS.length} disponibles`);
   if (!ok.length) {
     if (done.length === MODELS.length) $("modelChart").innerHTML = '<div class="chart-wait">Ningún modelo respondió. Probá “Reintentar”.</div>';
     return;

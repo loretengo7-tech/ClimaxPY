@@ -1,0 +1,53 @@
+# CLIMA PY · calibración horaria de CLIMA PY+
+# Corre gratis en GitHub Actions. Guarda observaciones vs. pronósticos en la rama "data"
+# (no en main, para no disparar un deploy de Netlify cada hora). La app lee
+# https://raw.githubusercontent.com/<usuario>/<repo>/data/calibration.json
+name: Calibración CLIMA PY+
+
+on:
+  schedule:
+    - cron: "17 * * * *"   # cada hora, minuto 17 (los METAR salen poco antes de la hora en punto)
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: calibracion
+  cancel-in-progress: false
+
+jobs:
+  calibrar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Traer la rama de datos (o crearla la primera vez)
+        run: |
+          if git ls-remote --exit-code --heads origin data >/dev/null; then
+            git fetch --depth=1 origin data
+            git worktree add datos origin/data
+          else
+            git worktree add --detach datos
+            git -C datos checkout --orphan data
+            git -C datos rm -rf --quiet . || true
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Calibrar
+        run: node scripts/calibrate.mjs datos
+
+      - name: Guardar resultados
+        run: |
+          cd datos
+          git config user.name "clima-py-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Un solo commit, siempre reemplazado: la rama no acumula historial (el repo no crece hora tras hora).
+          git checkout -q --orphan nueva
+          git add -A
+          git commit -q -m "Calibración $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -f origin HEAD:data

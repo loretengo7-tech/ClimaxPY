@@ -108,7 +108,11 @@ export function getForecast(lat, lon, signal) {
 export const MODELS = [
   { id: "ecmwf", api: "ecmwf_ifs025", name: "ECMWF IFS", org: "Centro Europeo · 0,25°", color: "#7ce0bd" },
   { id: "gfs", api: "gfs_seamless", name: "NOAA GFS", org: "EE. UU. · 0,11–0,25°", color: "#79aaff" },
-  { id: "icon", api: "icon_seamless", name: "DWD ICON", org: "Alemania · 13 km", color: "#f7c879" }
+  { id: "icon", api: "icon_seamless", name: "DWD ICON", org: "Alemania · 13 km", color: "#f7c879" },
+  // Modelos de inteligencia artificial y Canadá (identificadores verificados en el código fuente de Open-Meteo)
+  { id: "aifs", api: "ecmwf_aifs025_single", name: "ECMWF AIFS", org: "Europa · IA · 0,25°", color: "#a48bff" },
+  { id: "graphcast", api: "gfs_graphcast025", name: "GraphCast", org: "Google DeepMind · IA", color: "#ff8e91" },
+  { id: "gem", api: "gem_seamless", name: "GEM", org: "Canadá · 15–25 km", color: "#8ae4e9" }
 ];
 
 export function getModel(lat, lon, model, signal) {

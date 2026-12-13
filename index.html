@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#06121f">
-<meta name="description" content="CLIMA PY: clima y pronósticos meteorológicos para todo Paraguay. Pronóstico por hora, 7 días, modelos ECMWF, GFS e ICON y satélite GOES-19.">
+<meta name="description" content="CLIMA PY: clima y pronósticos meteorológicos para todo Paraguay. Pronóstico por hora, 7 días, 6 modelos (ECMWF, GFS, ICON, AIFS, GraphCast, GEM) y satélite GOES-19.">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
 <link rel="stylesheet" href="/css/app.css?v=4">
 <link rel="stylesheet" href="/css/alerts.css?v=1">
-<link rel="stylesheet" href="/css/platform.css?v=2">
+<link rel="stylesheet" href="/css/platform.css?v=3">
 <link rel="stylesheet" href="/css/extras.css?v=1">
 </head>
 <body data-sky="clear" class="is-loading">
@@ -153,7 +153,7 @@
     <div class="card panel pp-foot">
       <div id="ppVerif" class="pp-verif"></div>
       <div class="pp-stations"><small>Estaciones con observación reciente (METAR · NOAA AWC):</small><div id="ppStations"></div></div>
-      <details class="al-criteria"><summary>¿Cómo funciona?</summary><p>1) Leemos las observaciones reales de los aeropuertos de Paraguay y de países vecinos. 2) Medimos cuánto se equivocó cada modelo (ECMWF, GFS, ICON) en la última hora. 3) El modelo que acierta más pesa más. 4) Corregimos el sesgo, que se va desvaneciendo en unas 6 horas. 5) Verificamos: guardamos el pronóstico y, cuando llega la medición real, calculamos el error de CLIMA PY+ y de cada modelo. Es una técnica estándar de posprocesamiento; no es un pronóstico oficial.</p></details>
+      <details class="al-criteria"><summary>¿Cómo funciona?</summary><p>1) Leemos las observaciones reales de los aeropuertos de Paraguay y de países vecinos. 2) Medimos cuánto se equivocó cada modelo (ECMWF, GFS, ICON, y los modelos de inteligencia artificial AIFS y GraphCast, más GEM de Canadá) en la última hora. 3) El modelo que acierta más pesa más. 4) Corregimos el sesgo, que se va desvaneciendo en unas 6 horas. 5) Verificamos: guardamos el pronóstico y, cuando llega la medición real, calculamos el error de CLIMA PY+ y de cada modelo. Es una técnica estándar de posprocesamiento; no es un pronóstico oficial.</p></details>
     </div>
   </section>
 
@@ -341,6 +341,9 @@
         <div class="model tilt" id="m-ecmwf" data-state="loading" data-tilt="8"><small>ECMWF IFS</small><strong>--°</strong><em>En espera</em><i style="background:#7ce0bd"></i></div>
         <div class="model tilt" id="m-gfs" data-state="loading" data-tilt="8"><small>NOAA GFS</small><strong>--°</strong><em>En espera</em><i style="background:#79aaff"></i></div>
         <div class="model tilt" id="m-icon" data-state="loading" data-tilt="8"><small>DWD ICON</small><strong>--°</strong><em>En espera</em><i style="background:#f7c879"></i></div>
+        <div class="model tilt" id="m-aifs" data-state="loading" data-tilt="8"><small>ECMWF AIFS · IA</small><strong>--°</strong><em>En espera</em><i style="background:#a48bff"></i></div>
+        <div class="model tilt" id="m-graphcast" data-state="loading" data-tilt="8"><small>GraphCast · IA</small><strong>--°</strong><em>En espera</em><i style="background:#ff8e91"></i></div>
+        <div class="model tilt" id="m-gem" data-state="loading" data-tilt="8"><small>GEM Canadá</small><strong>--°</strong><em>En espera</em><i style="background:#8ae4e9"></i></div>
       </div>
       <div class="legend" id="modelLegend"></div>
       <div id="modelChart" class="model-chart"></div>
@@ -357,9 +360,9 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <noscript><div class="noscript">CLIMA PY necesita JavaScript para mostrar el pronóstico.</div></noscript>
-<script type="module" src="/js/app.js?v=4"></script>
+<script type="module" src="/js/app.js?v=5"></script>
 <script type="module" src="/js/alerts.js?v=2"></script>
-<script type="module" src="/js/precision.js?v=1"></script>
+<script type="module" src="/js/precision.js?v=2"></script>
 <script type="module" src="/js/rivers.js?v=1"></script>
 <script type="module" src="/js/help.js?v=2"></script>
 <script type="module" src="/js/reports.js?v=1"></script>

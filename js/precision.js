@@ -4,7 +4,7 @@
 //  1. Observaciones METAR reales de aeropuertos de Paraguay y países vecinos (NOAA Aviation Weather
 //     Center, https://aviationweather.gov/data/api/). Se leen vía el proxy de Netlify /proxy/metar
 //     porque esa API no permite CORS.
-//  2. Se compara lo medido con lo que pronosticaban ECMWF, GFS e ICON para esa misma hora.
+//  2. Se compara lo medido con lo que pronosticaban ECMWF, GFS, ICON, AIFS, GraphCast y GEM para esa misma hora.
 //  3. Cada modelo recibe un peso según su error actual (el que acierta más, pesa más).
 //  4. Al promedio ponderado se le resta el sesgo observado, que se desvanece en ~6 h.
 //  5. Verificación honesta: se guardan los pronósticos y, cuando llega la observación real,
@@ -43,7 +43,7 @@ async function loadObs() {
     d.forEach(m => {
       if (!num(m.temp) || !num(m.lat)) return;
       const t = Date.parse(m.reportTime);
-      if (!latest[m.icaoId] || t > latest[m.icaoId].t) latest[m.icaoId] = { id: m.icaoId, name: m.name || m.icaoId, lat: m.lat, lon: m.lon, t, temp: m.temp, dewp: m.dewp, wspd: m.wspd, wgst: m.wgst, wdir: m.wdir, altim: m.altim, wx: m.wxString || "", raw: m.rawOb };
+      if (!latest[m.icaoId] || t > latest[m.icaoId].t) latest[m.icaoId] = { id: m.icaoId, name: m.name || m.icaoId, lat: m.lat, lon: m.lon, t, temp: m.temp, dewp: m.dewp, wspd: m.wspd, wgst: m.wgst, wdir: m.wdir, altim: m.altim, wx: m.wxString || "", raw: m.rawOb, elev: m.elev };
     });
     const data = Object.values(latest);
     try { localStorage.setItem(LS_OBS, JSON.stringify({ at: Date.now(), data })); } catch (_) {}
@@ -73,16 +73,22 @@ function at(times, vals, tSec) {
 }
 
 // ---------- Núcleo: corrección ----------
-export function blend(models, obs) {
+export function blend(models, obs, cal) {
   // models: {id: {times, temps}}, obs: {t(ms), temp}
   const ids = Object.keys(models).filter(k => models[k]);
   if (!ids.length) return null;
   const tObs = obs ? obs.t / 1000 : null;
+  // Calibración histórica (GitHub Actions): sesgo propio de cada modelo en la estación y error medio regional.
+  const hb = id => (cal && cal.station && cal.station[id] && cal.station[id].n >= 24 ? cal.station[id].bias : 0);
+  const hm = id => (cal && cal.models && cal.models[id] && cal.models[id].n >= 48 ? cal.models[id].mae : null);
+  const val = (id, t) => { const v = at(models[id].times, models[id].temps, t); return num(v) ? v - hb(id) : null; };
   const info = ids.map(id => {
-    const m = models[id];
-    const v = tObs ? at(m.times, m.temps, tObs) : null;
+    const v = tObs ? val(id, tObs) : null;
     const err = num(v) && obs ? v - obs.temp : null;
-    return { id, err, w: num(err) ? 1 / (err * err + 0.25) : 1 };
+    const h = hm(id);
+    // Peso = inverso del error cuadrático: combina el error de ahora con el histórico (si hay suficiente historia).
+    const e2 = num(err) && num(h) ? 0.5 * err * err + 0.5 * h * h : num(err) ? err * err : num(h) ? h * h : null;
+    return { id, err, hist: h, hbias: hb(id), w: num(e2) ? 1 / (e2 + 0.25) : 1 };
   });
   const W = info.reduce((s, x) => s + x.w, 0);
   info.forEach(x => (x.w /= W));
@@ -93,18 +99,41 @@ export function blend(models, obs) {
     const t = ref.times[i];
     if (t < now - 3600 || t > now + 48 * 3600) continue;
     let s = 0, ws = 0;
-    info.forEach(x => { const v = at(models[x.id].times, models[x.id].temps, t); if (num(v)) { s += v * x.w; ws += x.w; } });
+    info.forEach(x => { const v = val(x.id, t); if (num(v)) { s += v * x.w; ws += x.w; } });
     if (!ws) continue;
     out.push({ t, raw: s / ws });
   }
   let bias = 0;
   if (tObs) {
     let s = 0, ws = 0;
-    info.forEach(x => { const v = at(models[x.id].times, models[x.id].temps, tObs); if (num(v)) { s += v * x.w; ws += x.w; } });
+    info.forEach(x => { const v = val(x.id, tObs); if (num(v)) { s += v * x.w; ws += x.w; } });
     if (ws) bias = s / ws - obs.temp;
   }
   out.forEach(p => { p.v = p.raw - (tObs ? bias * Math.exp(-Math.max(0, p.t - tObs) / (6 * 3600)) : 0); });
   return { series: out, info, bias };
+}
+
+// ---------- Calibración histórica ----------
+// La genera cada hora el GitHub Action del repositorio (scripts/calibrate.mjs) en la rama "data".
+// Si no existe todavía o falla, CLIMA PY+ funciona igual que antes (solo con la observación actual).
+const CAL_URL = "https://raw.githubusercontent.com/loretengo7-tech/climaxpy/data/calibration.json";
+let CAL = null;
+async function loadCal(stationId) {
+  try {
+    if (!CAL) {
+      const c = JSON.parse(localStorage.getItem("climapy:cal") || "null");
+      if (c && Date.now() - c.at < 3 * 3600e3) CAL = c.data;
+      else {
+        const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 8000);
+        const r = await fetch(CAL_URL, { signal: ctrl.signal }).finally(() => clearTimeout(t));
+        if (!r.ok) return null;
+        CAL = await r.json();
+        try { localStorage.setItem("climapy:cal", JSON.stringify({ at: Date.now(), data: CAL })); } catch (_) {}
+      }
+    }
+    if (!CAL || !CAL.models) return null;
+    return { updated: CAL.updated, pairs: CAL.pairs, days: CAL.days, models: CAL.models, station: (CAL.stations || {})[stationId] || null };
+  } catch (_) { return null; }
 }
 
 // ---------- Verificación ----------
@@ -141,14 +170,12 @@ function verify(obsList) {
   return {
     n: done.length,
     cp: mae(x => x.cp - x.o),
-    ecmwf: mae(x => num(x.m.ecmwf) ? x.m.ecmwf - x.o : null),
-    gfs: mae(x => num(x.m.gfs) ? x.m.gfs - x.o : null),
-    icon: mae(x => num(x.m.icon) ? x.m.icon - x.o : null)
+    models: Object.fromEntries(Object.keys(NAMES).map(id => [id, mae(x => num(x.m[id]) ? x.m[id] - x.o : null)]))
   };
 }
 
 // ---------- Render ----------
-const NAMES = { ecmwf: "ECMWF", gfs: "GFS", icon: "ICON" };
+const NAMES = { ecmwf: "ECMWF", gfs: "GFS", icon: "ICON", aifs: "AIFS (IA)", graphcast: "GraphCast (IA)", gem: "GEM" };
 
 async function run() {
   if (!P.place) return;
@@ -169,7 +196,16 @@ async function run() {
   renderObs(obs, near[0]);
   renderStations(list);
   if (!P.models) { $("ppForecast").innerHTML = '<div class="pp-wait"><span class="spinner"></span> Esperando los modelos…</div>'; return; }
-  const b = blend(P.models, obs);
+  // Corrección por altura: la estación puede estar más alta o más baja que el lugar elegido.
+  // Se lleva la temperatura medida a la altura del punto del modelo con el gradiente estándar (0,65 °C cada 100 m).
+  const pe = Object.values(P.models).find(m => m && num(m.elev));
+  let obsA = obs;
+  if (obs && pe && num(obs.elev) && Math.abs(obs.elev - pe.elev) >= 30) obsA = { ...obs, temp: obs.temp + 0.0065 * (obs.elev - pe.elev), dz: pe.elev - obs.elev };
+  const cal = obs ? await loadCal(obs.id) : null;
+  if (my !== P.req) return;
+  const b = blend(P.models, obsA, cal);
+  if (b) b.cal = cal;
+  if (b && obsA && obsA.dz) b.dz = obsA.dz;
   if (!b || !b.series.length) { $("ppForecast").innerHTML = '<div class="pp-wait">No hay datos de modelos suficientes.</div>'; return; }
   st.dataset.kind = obs ? "ok" : "warn";
   st.textContent = obs ? "Corregido con observación real" : "Sin estación cercana: solo multimodelo";
@@ -218,14 +254,15 @@ function renderForecast(b, obs) {
       <path d="${path("raw")}" class="pp-rawline" fill="none"/>
       <path d="${path("v")}" class="pp-line c-line" fill="none" pathLength="1"/>${obsDot}</svg>
     <div class="pp-legend"><span><i class="a"></i>CLIMA PY+ (corregido)</span><span><i class="b"></i>Promedio de modelos sin corregir</span>${obs ? '<span><i class="c"></i>Observación real</span>' : ""}</div>
-    <div class="pp-weights">${b.info.map(i => `<span><b>${NAMES[i.id]}</b> peso ${(i.w * 100).toFixed(0)}%${num(i.err) ? ` · error actual ${i.err > 0 ? "+" : ""}${i.err.toFixed(1)}°` : ""}</span>`).join("")}${obs ? `<span>Sesgo corregido: <b>${b.bias > 0 ? "+" : ""}${b.bias.toFixed(1)}°</b></span>` : ""}</div>`;
+    <div class="pp-weights">${b.info.map(i => `<span><b>${NAMES[i.id]}</b> peso ${(i.w * 100).toFixed(0)}%${num(i.err) ? ` · error actual ${i.err > 0 ? "+" : ""}${i.err.toFixed(1)}°` : ""}</span>`).join("")}${obs ? `<span>Sesgo corregido: <b>${b.bias > 0 ? "+" : ""}${b.bias.toFixed(1)}°</b></span>` : ""}${b.dz ? `<span>Ajuste por altura: estación ${b.dz > 0 ? Math.round(b.dz) + " m más baja" : Math.round(-b.dz) + " m más alta"}</span>` : ""}</div>
+    <div class="pp-cal">${b.cal && b.cal.pairs ? `Calibración histórica: <b>${b.cal.pairs.toLocaleString("es-PY")}</b> comparaciones modelo vs. estación de los últimos ${b.cal.days || "?"} días · actualizada ${new Date(b.cal.updated).toLocaleString("es-PY", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}${b.cal.station ? " · incluye el sesgo propio de esta estación" : ""}` : "Calibración histórica: todavía acumulando datos (se activa sola cuando hay suficiente historia)."}</div>`;
 }
 
 function renderVerif(v) {
   const el = $("ppVerif");
   if (!v) { el.innerHTML = "La verificación empieza a acumularse: guardamos cada pronóstico y, cuando llega la medición real, calculamos el error. Volvé en unas horas."; return; }
   const row = (n, m) => num(m) ? `<span><b>${n}</b> ${m.toFixed(2)} °C</span>` : "";
-  el.innerHTML = `<b>Error medio real (${v.n} comprobaciones en este dispositivo):</b> ${row("CLIMA PY+", v.cp)}${row("ECMWF", v.ecmwf)}${row("GFS", v.gfs)}${row("ICON", v.icon)}<small>Menor es mejor. Se mide contra observaciones METAR, a 3, 6 y 12 h de anticipación.</small>`;
+  el.innerHTML = `<b>Error medio real (${v.n} comprobaciones en este dispositivo):</b> ${row("CLIMA PY+", v.cp)}${Object.entries(v.models).filter(([, e]) => num(e)).map(([id, e]) => row(NAMES[id] || id, e)).join("")}<small>Menor es mejor. Se mide contra observaciones METAR, a 3, 6 y 12 h de anticipación.</small>`;
 }
 
 function renderStations(list) {
