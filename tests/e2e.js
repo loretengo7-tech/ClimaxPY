@@ -17,6 +17,8 @@ function fixture(lat, lon, model, days = 7) {
   hourly.precipitation_probability = hourly.time.map((t, i) => (i % 17 > 11 ? 60 : i % 5 * 5));
   hourly.precipitation = hourly.time.map((t, i) => (i % 17 > 11 ? 1.2 : 0));
   hourly.weather_code = hourly.time.map((t, i) => (i % 17 > 13 ? 95 : i % 17 > 11 ? 61 : i % 3));
+  hourly.apparent_temperature = hourly.temperature_2m.map(v => +(v + 2).toFixed(1));
+  hourly.wind_gusts_10m = hourly.time.map((t, i) => (i % 17 > 13 ? 72 : 25));
   hourly.is_day = hourly.time.map(t => { const h = ((t - day0) / 3600) % 24; return h > 6 && h < 19 ? 1 : 0; });
   const daily = { time: series(7, 86400, day0, (i, t) => t) };
   daily.weather_code = [2, 61, 95, 3, 0, 1, 80];
@@ -84,6 +86,20 @@ async function setup(ctx, opts = {}) {
   ok(fc && fc.includes('timeformat=unixtime') && fc.includes('timezone=auto'), 'URL de pronóstico con timezone=auto y timeformat=unixtime');
   ok(['ecmwf_ifs025', 'gfs_seamless', 'icon_seamless'].every(m => calls.some(c => c.includes('models=' + m))), 'Se consultan los 3 modelos por separado');
   await page.screenshot({ path: OUT + '/desktop-hero.png' });
+  // Alertas (DMH en vivo + estimación automática)
+  await page.evaluate(() => document.getElementById('alertas').scrollIntoView());
+  await page.waitForFunction(() => !['loading'].includes(document.getElementById('alOffState').dataset.kind) && !['loading'].includes(document.getElementById('alAutoState').dataset.kind), null, { timeout: 30000 });
+  ok(await page.getAttribute('#alOffState', 'data-kind') !== 'error', 'Alertas · DMH oficial (en vivo): ' + await page.textContent('#alOffState'));
+  ok(!!(await page.$('.al-official-link')), 'Alertas · enlace al aviso vigente oficial de la DMH');
+  const autoTitles = await page.$$eval('#alAuto .al-card b', e => e.map(x => x.textContent));
+  ok(autoTitles.includes('Posibles tormentas') && autoTitles.some(t => /Ráfagas/.test(t)), 'Alertas · riesgos estimados: ' + autoTitles.join(', '));
+  ok(/Riesgo estimado por modelos/.test(await page.textContent('#alAuto')), 'Alertas · rotuladas como estimación (no oficial)');
+  ok(!(await page.isHidden('#alertBanner')), 'Alertas · banner superior visible: ' + (await page.textContent('#alertBanner')).trim().slice(0, 80));
+  ok((await page.$$('#alHistory li:not(.none)')).length > 0, 'Alertas · historial local registrado');
+  await page.click('#alAuto .al-card summary');
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: OUT + '/desktop-alerts.png' });
+  await page.evaluate(() => scrollTo(0, 0));
 
   // 2) Ciudades
   for (const city of ['San Lorenzo', 'Ciudad del Este', 'Encarnación', 'Concepción', 'Vallemí']) {
@@ -111,6 +127,15 @@ async function setup(ctx, opts = {}) {
   ok(/Imagen real/.test(await page.textContent('#globeStatus')), 'Globo 3D con imagen GOES-East real (NASA GIBS): ' + await page.textContent('#globeStatus'));
   await page.waitForTimeout(2500);
   await page.screenshot({ path: OUT + '/desktop-space.png' });
+  // Zoom del globo: rueda + arrastre con botón derecho (pan) no deben descentrar la Tierra
+  const box = await page.$eval('#globeViz', e => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  await page.mouse.move(box.x, box.y);
+  for (let k = 0; k < 8; k++) { await page.mouse.wheel(0, -300); await page.waitForTimeout(60); }
+  await page.mouse.down({ button: 'right' }); await page.mouse.move(box.x, box.y + 150, { steps: 10 }); await page.mouse.up({ button: 'right' });
+  await page.waitForTimeout(800);
+  const tgt = await page.evaluate(() => { const g = document.querySelector('#globeViz canvas'); return g ? 'ok' : 'nocanvas'; });
+  await page.screenshot({ path: OUT + '/globe-after-zoom.png' });
+  ok(tgt === 'ok', 'Globo: zoom y arrastre sin errores (ver captura globe-after-zoom)');
   await page.click('[data-globe-mode="ir"]');
   await page.waitForFunction(() => /Imagen real|no disponible/.test(document.getElementById('globeStatus').textContent), null, { timeout: 60000 }).catch(() => {});
   await page.waitForTimeout(1500);

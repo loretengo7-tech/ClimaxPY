@@ -44,3 +44,19 @@ Open-Meteo gratuito permite 10 000 consultas/día **por IP**. Cada usuario usa s
 
 ## Pruebas
 `tests/e2e.js` (Playwright + Chromium): `node tests/e2e.js <carpeta-capturas>` con un servidor local en el puerto 8099 (`python3 -m http.server 8099` dentro de esta carpeta).
+
+## Plataforma de protección ciudadana — estado por fases
+| Fase | Estado | Notas |
+|---|---|---|
+| 0 · Protección | ✅ | Repositorio Git con etiqueta `v4-restauracion` (versión previa intacta). |
+| 1 · Alertas | ✅ | `js/alerts.js` + `css/alerts.css`, módulo aislado. Única integración: evento `climapy:place` emitido por `app.js`. |
+| 2 · Mapa ciudadano | Pendiente | Requiere un servicio externo que almacene reportes y una moderación real. Sin eso, solo una demo rotulada. |
+| 3 · Río PY | Pendiente | La DMH publica a diario el "Boletín Diario de Altura de Ríos" (PDF) en su API. Falta ubicar datos numéricos abiertos de estaciones. |
+| 4 · Centros de ayuda | Pendiente | Candidato: OpenStreetMap/Overpass (hospitales, bomberos, policía), mostrando la fecha de cada dato. |
+| 5 · Paraguay en vivo | Pendiente | Falta verificar fuentes oficiales abiertas (ANDE, ESSAP, MOPC). |
+| 6 · Notificaciones | Pendiente | Web Push en iOS necesita una PWA instalada y un servidor de envío. Hoy: aviso dentro de la app + compartir. |
+
+### Fuentes de alertas (verificadas el 13/12/2026)
+- **DMH/DINAC (oficial):** `https://www.meteorologia.gov.py/wp-json/wp/v2/` → `publish` (boletines especiales, ríos), `today_weather`, `sigmet`. CORS habilitado. El aviso vigente de `/avisos/` no está en la API: se enlaza.
+- **OMM Severe Weather Info Centre:** sin alertas de Paraguay y sin CORS, así que no se usa.
+- **Automático:** Open-Meteo, con criterios propios publicados en pantalla, no oficiales. No se estiman tornados, granizo, inundaciones ni sequías.

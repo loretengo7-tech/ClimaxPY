@@ -54,6 +54,12 @@ async function startGlobe(host) {
     const c = g.controls();
     c.autoRotate = true; c.autoRotateSpeed = 0.35; c.enableDamping = true; c.dampingFactor = 0.08;
     c.minDistance = 130; c.maxDistance = 600;
+    // Bug del zoom: con dos dedos OrbitControls también hacía "pan" y desplazaba el globo fuera del centro
+    // (se iba hacia abajo). El globo siempre gira alrededor de su centro.
+    c.enablePan = false; c.screenSpacePanning = false;
+    c.zoomSpeed = 0.6; c.rotateSpeed = 0.5;
+    c.target.set(0, 0, 0);
+    c.addEventListener("change", () => { if (c.target.lengthSq() > 0) c.target.set(0, 0, 0); });
     g.pointOfView({ lat: -20, lng: -58, altitude: 2.2 }, 0);
     setTimeout(() => focusPlace(false), 900);
     // Ajuste de tamaño y pausa cuando no está en pantalla (ahorro de batería en iPhone).

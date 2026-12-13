@@ -1,8 +1,8 @@
 // CLIMA PY — Service Worker v3.
 // Red primero para la app (HTML/JS/CSS): una versión nueva publicada en Netlify llega siempre.
 // La caché solo se usa sin conexión. Las APIs meteorológicas NUNCA se guardan aquí.
-const CACHE = "clima-py-v4";
-const CORE = ["/", "/index.html", "/css/app.css?v=4", "/js/app.js?v=4", "/js/api.js", "/js/weather.js", "/js/charts.js", "/js/map.js", "/js/space.js", "/js/fx.js", "/js/loader.js", "/manifest.webmanifest", "/icon.svg"];
+const CACHE = "clima-py-v5";
+const CORE = ["/", "/index.html", "/css/app.css?v=4", "/js/app.js?v=4", "/js/api.js", "/js/weather.js", "/js/charts.js", "/js/map.js", "/js/space.js", "/js/fx.js", "/js/loader.js", "/js/alerts.js?v=1", "/css/alerts.css?v=1", "/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", e => {
   self.skipWaiting();

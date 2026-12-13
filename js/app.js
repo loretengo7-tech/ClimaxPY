@@ -36,6 +36,7 @@ function selectPlace(name, lat, lon, region = "Paraguay") {
   document.querySelectorAll(".chip[data-city]").forEach(c => c.classList.toggle("active", c.dataset.city === name));
   setMapPlace(place);
   setSpacePlace(place);
+  document.dispatchEvent(new CustomEvent("climapy:place", { detail: place })); // para módulos independientes (alertas)
   document.querySelector(".hero-card").classList.remove("swap");
   void document.querySelector(".hero-card").offsetWidth;
   document.querySelector(".hero-card").classList.add("swap");
