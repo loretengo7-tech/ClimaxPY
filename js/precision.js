@@ -4,7 +4,7 @@
 //  1. Observaciones METAR reales de aeropuertos de Paraguay y países vecinos (NOAA Aviation Weather
 //     Center, https://aviationweather.gov/data/api/). Se leen vía el proxy de Netlify /proxy/metar
 //     porque esa API no permite CORS.
-//  2. Se compara lo medido con lo que pronosticaban ECMWF, GFS, ICON, AIFS, GraphCast y GEM para esa misma hora.
+//  2. Se compara lo medido con lo que pronosticaban ECMWF, GFS, ICON, AIFS y GEM para esa misma hora.
 //  3. Cada modelo recibe un peso según su error actual (el que acierta más, pesa más).
 //  4. Al promedio ponderado se le resta el sesgo observado, que se desvanece en ~6 h.
 //  5. Verificación honesta: se guardan los pronósticos y, cuando llega la observación real,

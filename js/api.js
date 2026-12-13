@@ -111,7 +111,8 @@ export const MODELS = [
   { id: "icon", api: "icon_seamless", name: "DWD ICON", org: "Alemania · 13 km", color: "#f7c879" },
   // Modelos de inteligencia artificial y Canadá (identificadores verificados en el código fuente de Open-Meteo)
   { id: "aifs", api: "ecmwf_aifs025_single", name: "ECMWF AIFS", org: "Europa · IA · 0,25°", color: "#a48bff" },
-  { id: "graphcast", api: "gfs_graphcast025", name: "GraphCast", org: "Google DeepMind · IA", color: "#ff8e91" },
+  // GraphCast (gfs_graphcast025): se probó el 13/12/2026 y Open-Meteo devolvía solo valores vacíos para Paraguay.
+  // Volver a agregarlo cuando el log del GitHub Action deje de decir "modelos sin datos: graphcast".
   { id: "gem", api: "gem_seamless", name: "GEM", org: "Canadá · 15–25 km", color: "#8ae4e9" }
 ];
 
