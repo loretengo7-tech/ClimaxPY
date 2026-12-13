@@ -19,6 +19,8 @@ function fixture(lat, lon, model, days = 7) {
   hourly.weather_code = hourly.time.map((t, i) => (i % 17 > 13 ? 95 : i % 17 > 11 ? 61 : i % 3));
   hourly.apparent_temperature = hourly.temperature_2m.map(v => +(v + 2).toFixed(1));
   hourly.wind_gusts_10m = hourly.time.map((t, i) => (i % 17 > 13 ? 72 : 25));
+  hourly.relative_humidity_2m = hourly.time.map((t, i) => 45 + (i % 24) * 2);
+  hourly.wind_speed_10m = hourly.time.map((t, i) => 4 + (i % 9));
   hourly.is_day = hourly.time.map(t => { const h = ((t - day0) / 3600) % 24; return h > 6 && h < 19 ? 1 : 0; });
   const daily = { time: series(7, 86400, day0, (i, t) => t) };
   daily.weather_code = [2, 61, 95, 3, 0, 1, 80];
@@ -30,16 +32,19 @@ function fixture(lat, lon, model, days = 7) {
   daily.sunrise = daily.time.map(t => t + 5 * 3600 + 20 * 60);
   daily.sunset = daily.time.map(t => t + 19 * 3600 + 5 * 60);
   daily.wind_speed_10m_max = [18, 25, 42, 15, 12, 10, 30];
+  daily.et0_fao_evapotranspiration = [5.1, 4.2, 3, 5.5, 6, 6.2, 4.8];
   const ch = Math.floor(now / 900) * 900;
   return {
     latitude: lat, longitude: lon, generationtime_ms: 0.5, utc_offset_seconds: -10800, timezone: 'America/Asuncion', timezone_abbreviation: 'GMT-3', elevation: 100,
-    current: { time: ch, interval: 900, temperature_2m: T(ch), relative_humidity_2m: 62, apparent_temperature: T(ch) + 2, is_day: 1, precipitation: 0, weather_code: 2, cloud_cover: 40, pressure_msl: 1011.6, wind_speed_10m: 13.4, wind_direction_10m: 45, wind_gusts_10m: 29.2 },
+    current: { time: ch, interval: 900, temperature_2m: T(ch), relative_humidity_2m: 62, apparent_temperature: T(ch) + 2, is_day: 1, precipitation: 0, weather_code: 2, cloud_cover: 40, pressure_msl: 1011.6, wind_speed_10m: 13.4, wind_direction_10m: 45, wind_gusts_10m: 29.2, soil_temperature_0cm: 31.4, soil_moisture_0_to_1cm: 0.21 },
     hourly, daily
   };
 }
 
 async function setup(ctx, opts = {}) {
   const calls = [];
+  // Ensambles: respuesta REAL de Open-Meteo guardada hoy (la IP de pruebas agotó el límite diario).
+  await ctx.route(/ensemble-api\.open-meteo\.com/, r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: require('fs').readFileSync(__dirname + '/fixtures/ensemble-asuncion-real.json', 'utf8') }));
   await ctx.route(/\/\/api\.open-meteo\.com/, async route => {
     const u = new URL(route.request().url());
     const model = u.searchParams.get('models');
@@ -52,7 +57,7 @@ async function setup(ctx, opts = {}) {
     if (opts.slowFor && Math.abs(lats[0] - opts.slowFor) < 0.01) await new Promise(r => setTimeout(r, 2500));
     let body = lats.length > 1 ? lats.map((la, i) => fixture(la, lons[i], model)) : fixture(lats[0], lons[0], model, +(u.searchParams.get('forecast_days') || 7));
     // Validar que solo se pidan variables documentadas
-    const known = ['temperature_2m','relative_humidity_2m','apparent_temperature','is_day','precipitation','weather_code','cloud_cover','pressure_msl','wind_speed_10m','wind_direction_10m','wind_gusts_10m','precipitation_probability','temperature_2m_max','temperature_2m_min','precipitation_sum','precipitation_probability_max','uv_index_max','sunrise','sunset','wind_speed_10m_max'];
+    const known = ['temperature_2m','relative_humidity_2m','apparent_temperature','is_day','precipitation','weather_code','cloud_cover','pressure_msl','wind_speed_10m','wind_direction_10m','wind_gusts_10m','precipitation_probability','temperature_2m_max','temperature_2m_min','precipitation_sum','precipitation_probability_max','uv_index_max','sunrise','sunset','wind_speed_10m_max','et0_fao_evapotranspiration','soil_temperature_0cm','soil_moisture_0_to_1cm'];
     for (const k of ['current','hourly','daily']) for (const v of (u.searchParams.get(k) || '').split(',').filter(Boolean)) if (!known.includes(v)) return route.fulfill({ status: 400, body: JSON.stringify({ error: true, reason: 'Unknown variable ' + v }) });
     route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
   });
@@ -141,6 +146,24 @@ async function setup(ctx, opts = {}) {
   ok(!/Cargando|no disponibles/.test(await page.textContent('#lvObs')), 'En vivo · fenómenos observados: ' + (await page.textContent('#lvObs')).trim().slice(0, 110));
   ok(!!(await page.$('#ntToggle')), 'Notificaciones · botón con explicación previa');
   await page.screenshot({ path: OUT + '/desktop-envivo.png' });
+  // Probabilidad (ensambles reales), aire (CAMS real), campo (fixture), emergencia
+  for (const [sec, st] of [['probabilidad', 'enState'], ['aire', 'aqState'], ['campo', 'agState']]) {
+    await page.evaluate(id => document.getElementById(id).scrollIntoView(), sec);
+    await page.waitForFunction(id => !/loading|wait/.test(document.getElementById(id).dataset.kind), st, { timeout: 40000 }).catch(() => {});
+  }
+  const enN = (await page.$$('#enDays .en-day')).length;
+  ok(enN >= 5 && /escenarios/.test(await page.textContent('#enState')), 'Probabilidad · ensambles ECMWF+GEFS (en vivo): ' + enN + ' días · ' + await page.textContent('#enState') + ' · ' + (await page.textContent('#enDays .en-day').catch(() => '')).replace(/\s+/g, ' ').trim().slice(0, 90));
+  ok(/AQI/.test(await page.textContent('#aqNow')) && (await page.$$('#aqDays .aq-day')).length >= 3, 'Aire · CAMS (en vivo): ' + (await page.textContent('#aqNow .aq-big').catch(() => '?')).replace(/\s+/g, ' ').trim());
+  ok((await page.$$('#agBox .ag-table tbody tr')).length >= 6 && /mm/.test(await page.textContent('#agBox .ag-bal')), 'Campo · índices (helada, pulverización, THI, balance): ' + (await page.textContent('#agBox .ag-bal b').catch(() => '?')));
+  await page.screenshot({ path: OUT + '/desktop-campo.png' });
+  await page.evaluate(() => document.getElementById('emergencia').scrollIntoView());
+  ok((await page.$$('#emNums .em-num')).length === 3 && (await page.$$('#emGuides details')).length === 4, 'Emergencia · números y guías');
+  await page.waitForFunction(() => /guardado el/.test(document.getElementById('emFc').textContent), null, { timeout: 5000 }).catch(() => {});
+  ok(/guardado el/.test(await page.textContent('#emFc')), 'Emergencia · último pronóstico guardado: ' + (await page.textContent('#emFc .em-at').catch(() => '?')));
+  await ctx.setOffline(true); await page.evaluate(() => dispatchEvent(new Event('offline')));
+  ok(!(await page.isHidden('#offBar')), 'Sin conexión · barra de modo emergencia visible');
+  await ctx.setOffline(false); await page.evaluate(() => dispatchEvent(new Event('online')));
+  await page.screenshot({ path: OUT + '/desktop-emergencia.png' });
   await page.evaluate(() => scrollTo(0, 0));
 
   // 2) Ciudades

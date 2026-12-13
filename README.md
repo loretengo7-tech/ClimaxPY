@@ -57,6 +57,11 @@ Open-Meteo gratuito permite 10 000 consultas/día **por IP**. Cada usuario usa s
 | 6 · Notificaciones | ✅ (opt-in) | `js/notify.js` + `sw.js`. Avisos del navegador al tener la app abierta, más Periodic Sync solo en Chrome Android. En iOS hace falta instalar la PWA y no hay entrega garantizada. |
 | CLIMA PY+ | ✅ | `js/precision.js`. Mezcla ECMWF, GFS e ICON ponderada por el error de cada modelo frente al METAR más cercano (≤ 90 km), con corrección de sesgo que decae en 6 h. Verificación MAE local por dispositivo. Es posprocesamiento propio, no un pronóstico oficial. |
 
+| Lluvia % | ✅ | `js/ensemble.js`. Probabilidad de lluvia (≥1, 10, 25 y 50 mm) con 51 escenarios ECMWF + 31 GEFS (Open-Meteo Ensemble API), más el rango de temperatura máxima. |
+| Aire y humo | ✅ | `js/air.js`. AQI (EPA), PM2.5, PM10, aerosoles y CO del modelo CAMS (Copernicus), que incluye el humo de incendios. Es un modelo, no una estación. |
+| Campo | ✅ | `js/agro.js`. Helada, ventanas de pulverización, THI del ganado (escala LCI) y balance lluvia − ET0 FAO-56. Criterios publicados en pantalla. |
+| Emergencia | ✅ | `js/emergency.js`. Funciona sin conexión: números (911, 132, 141), guías, último pronóstico, alertas y ayuda guardados con su fecha, y "Estoy bien" para compartir. Barra visible sin conexión. |
+
 ### Proxies de `_redirects`
 DMH (ríos, avisos), aviationweather.gov (METAR) y Overpass no envían CORS. Netlify los reenvía (status 200) sin servidor propio ni claves.
 

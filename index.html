@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="/css/app.css?v=4">
 <link rel="stylesheet" href="/css/alerts.css?v=1">
 <link rel="stylesheet" href="/css/platform.css?v=2">
+<link rel="stylesheet" href="/css/extras.css?v=1">
 </head>
 <body data-sky="clear" class="is-loading">
 <canvas id="skyfx" aria-hidden="true"></canvas>
@@ -32,6 +33,10 @@
       <a href="#top" class="active"><svg viewBox="0 0 24 24"><path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3z"/></svg><span>Ahora</span></a>
       <a href="#alertas" class="nav-alert"><svg viewBox="0 0 24 24"><path d="M12 2L1 21h22zm1 15h-2v2h2zm0-7h-2v5h2z"/></svg><span>Alertas</span><em id="navAlertBadge" hidden>0</em></a>
       <a href="#precision"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 4a6 6 0 1 1 0 12 6 6 0 0 1 0-12zm0 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg><span>CLIMA PY+</span></a>
+      <a href="#probabilidad"><svg viewBox="0 0 24 24"><path d="M12 2s7 8 7 13a7 7 0 0 1-14 0c0-5 7-13 7-13z"/></svg><span>Lluvia %</span></a>
+      <a href="#aire"><svg viewBox="0 0 24 24"><path d="M3 8h11a3 3 0 1 0-3-3h2a1 1 0 1 1 1 1H3zm0 4h15a3 3 0 1 1-3 3h2a1 1 0 1 0 1-1H3zm0 4h7v2H3z"/></svg><span>Aire</span></a>
+      <a href="#campo"><svg viewBox="0 0 24 24"><path d="M12 22V10m0 0c0-4 3-7 7-7 0 4-3 7-7 7zm0 4c0-3-2-5-6-5 0 3 2 5 6 5z" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Campo</span></a>
+      <a href="#emergencia"><svg viewBox="0 0 24 24"><path d="M12 2l9 4v6c0 5-4 9-9 10-5-1-9-5-9-10V6zm-1 5v4H7v2h4v4h2v-4h4v-2h-4V7z"/></svg><span>Emergencia</span></a>
       <a href="#rios"><svg viewBox="0 0 24 24"><path d="M2 15c2 0 2-1.5 4-1.5S8 15 10 15s2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 4-1.5V16c-2 0-2 1.5-4 1.5S16 16 14 16s-2 1.5-4 1.5S8 16 6 16s-2 1.5-4 1.5zm0-5c2 0 2-1.5 4-1.5S8 10 10 10s2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 4-1.5V11c-2 0-2 1.5-4 1.5S16 11 14 11s-2 1.5-4 1.5S8 11 6 11s-2 1.5-4 1.5z"/></svg><span>Ríos</span></a>
       <a href="#ayuda"><svg viewBox="0 0 24 24"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/></svg><span>Ayuda</span></a>
       <a href="#reportes"><svg viewBox="0 0 24 24"><path d="M4 2h2v20H4zm3 1h12l-3 4.5L19 12H7z"/></svg><span>Reportes</span></a>
@@ -49,6 +54,7 @@
 </header>
 
 <main class="wrap" id="top">
+  <div class="off-bar" id="offBar" role="status" hidden>Sin conexión · mostrando lo último guardado. <a href="#emergencia">Modo emergencia</a></div>
   <div class="error-bar" id="errorBar" role="alert" hidden>
     <span id="errorMsg"></span>
     <button class="btn-small" id="retry">Reintentar</button>
@@ -168,6 +174,38 @@
     <div class="card panel days" id="days"><div class="sk-rows"><i></i><i></i><i></i><i></i></div></div>
   </section>
 
+
+  <section id="probabilidad" class="section reveal">
+    <div class="section-head"><div><h2>¿Va a llover? · probabilidad real</h2><p>82 escenarios de los modelos europeo (ECMWF) y estadounidense (GEFS) para <span id="enPlace">tu zona</span></p></div><span class="al-state" id="enState" data-kind="wait">Se carga al llegar</span></div>
+    <div class="en-grid" id="enDays"><div class="pp-wait"><span class="spinner"></span> Esperando…</div></div>
+    <details class="al-criteria"><summary>¿Cómo se calcula?</summary><p>Los centros meteorológicos corren su modelo decenas de veces con pequeñas diferencias al inicio, porque la atmósfera nunca se conoce perfecta. Si 60 de cada 100 escenarios dan lluvia, la probabilidad es 60%. Usamos 51 escenarios de ECMWF y 31 de GEFS (NOAA) vía Open-Meteo. Es un cálculo de modelos, no un pronóstico oficial.</p></details>
+  </section>
+
+  <section id="aire" class="section reveal">
+    <div class="section-head"><div><h2>Calidad del aire y humo</h2><p>Partículas finas y humo de quemas en <span id="aqPlace">tu zona</span></p></div><span class="al-state" id="aqState" data-kind="wait">Se carga al llegar</span></div>
+    <div class="aq-grid">
+      <div class="card panel" id="aqNow"><div class="pp-wait"><span class="spinner"></span> Esperando…</div></div>
+      <div class="card panel"><h3>Próximos días (peor hora)</h3><div class="aq-days" id="aqDays"></div></div>
+    </div>
+    <details class="al-criteria"><summary>Fuente y límites</summary><p>Modelo CAMS de Copernicus (Unión Europea / ECMWF) vía Open-Meteo, con resolución de unos 45 km. Incluye el humo de incendios detectados por satélite. Es una estimación de modelo, no una medición de una estación en tu barrio. Categorías: índice AQI de la EPA de EE.&nbsp;UU.</p></details>
+  </section>
+
+  <section id="campo" class="section reveal">
+    <div class="section-head"><div><h2>Campo</h2><p>Heladas, pulverización, calor del ganado y agua del suelo en <span id="agPlace">tu zona</span></p></div><span class="al-state" id="agState" data-kind="wait">Se carga al llegar</span></div>
+    <div id="agBox"><div class="pp-wait"><span class="spinner"></span> Esperando…</div></div>
+    <details class="al-criteria"><summary>Criterios usados</summary><p><b>Helada:</b> mínima a 2&nbsp;m ≤ 0&nbsp;°C; con ≤ 3&nbsp;°C puede helar a ras del suelo. <b>Pulverizar:</b> viento 3–15&nbsp;km/h, ráfagas &lt; 25, temperatura ≤ 30&nbsp;°C, humedad ≥ 50&nbsp;%, sin lluvia esa hora ni las 2 siguientes, de 6 a 19&nbsp;h (guía orientativa de buenas prácticas). <b>Calor del ganado:</b> índice THI de Thom; &lt; 72 normal, 72–78 alerta, 79–83 peligro, ≥ 84 emergencia (escala LCI). <b>Agua del suelo:</b> lluvia prevista menos evapotranspiración de referencia FAO-56. Datos: Open-Meteo.</p></details>
+  </section>
+
+  <section id="emergencia" class="section reveal">
+    <div class="section-head"><div><h2>Modo emergencia</h2><p>Funciona sin internet con lo último guardado en este teléfono</p></div><span class="al-state" data-kind="ok">Disponible sin conexión</span></div>
+    <div class="em-grid">
+      <div class="card panel"><h3>Números de emergencia</h3><div id="emNums"></div><small class="em-at">Tocá para llamar.</small></div>
+      <div class="card panel"><h3>Avisá que estás bien</h3><p class="em-p">Arma un mensaje para mandar por WhatsApp u otra app. No se envía nada solo.</p><div class="em-btns"><button class="btn-primary" id="emOk">Estoy bien</button><button class="btn-primary em-ghost" id="emOkLoc">Estoy bien + ubicación</button></div></div>
+      <div class="card panel"><h3>Último pronóstico guardado</h3><div id="emFc"></div></div>
+      <div class="card panel"><h3>Ayuda cercana guardada</h3><div id="emHelp"></div></div>
+    </div>
+    <div class="card panel"><h3>Qué hacer</h3><div id="emGuides"></div></div>
+  </section>
 
   <section id="rios" class="section reveal">
     <div class="section-head"><div><h2>Río PY</h2><p>Altura de los ríos según la DMH/DINAC · tendencia del caudal según GloFAS</p></div><span class="al-state" id="rvState" data-kind="wait">Se carga al llegar</span></div>
@@ -327,6 +365,10 @@
 <script type="module" src="/js/reports.js?v=1"></script>
 <script type="module" src="/js/live.js?v=1"></script>
 <script type="module" src="/js/notify.js?v=1"></script>
+<script type="module" src="/js/ensemble.js?v=1"></script>
+<script type="module" src="/js/air.js?v=1"></script>
+<script type="module" src="/js/agro.js?v=1"></script>
+<script type="module" src="/js/emergency.js?v=2"></script>
 <script nomodule src="/js/legacy.js"></script>
 </body>
 </html>
