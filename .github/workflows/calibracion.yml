@@ -6,7 +6,8 @@ name: Calibración CLIMA PY+ y alertas Telegram
 
 on:
   schedule:
-    - cron: "17 * * * *"   # cada hora, minuto 17 (los METAR salen poco antes de la hora en punto)
+    - cron: "23 * * * *"   # cada hora, minuto 23 (los METAR salen poco antes de la hora en punto)
+    - cron: "53 */3 * * *" # respaldo: GitHub a veces saltea ejecuciones programadas
   workflow_dispatch: {}
 
 permissions:
@@ -40,6 +41,9 @@ jobs:
 
       - name: Calibrar
         run: node scripts/calibrate.mjs datos
+
+      - name: Verificar alertas automáticas contra lo observado
+        run: node scripts/verify-alerts.mjs datos || echo "Verificación falló; se sigue igual."
 
       - name: Alertas por Telegram (solo si están configurados los secretos)
         env:

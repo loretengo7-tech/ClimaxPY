@@ -95,3 +95,9 @@ DMH (ríos, avisos), aviationweather.gov (METAR) y Overpass no envían CORS. Net
 - **Red Solidaria**: el mensaje armado se puede mandar directo por WhatsApp a centros verificados (`js/centers.js`): Cruz Roja Paraguaya para donaciones (contactos publicados en cruzroja.org.py) y SEN (línea 24 h, solo llamada) para pedir asistencia. También 911/132/141 y lugares cercanos de OpenStreetMap con WhatsApp cargado (marcados como no verificados). El envío lo hace la persona desde su teléfono.
 - Para sumar un centro: botón «Proponelo» → issue en GitHub. Solo se agrega si el contacto está publicado por la propia institución.
 - **Seguridad**: Leaflet servido desde el propio sitio (`/vendor/leaflet`), SRI para globe.gl, HSTS, COOP, CSP con `form-action`/`upgrade-insecure-requests`, Permissions-Policy más estricta, limpieza de caracteres de control en los mensajes y `/.well-known/security.txt`.
+
+## v12 — Verificación honesta
+- `scripts/verify-alerts.mjs`: cada hora compara las alertas automáticas de tormenta/lluvia con lo observado en 7 aeropuertos de Paraguay (METAR). Publica aciertos, falsas alarmas y tormentas no avisadas en `data/alerts-verify.json`; la app lo muestra en "Ranking".
+- Aviso de "dato atrasado" en la verificación (>4 h), en el radar (>45 min) y en contactos de emergencia (>6 meses).
+- Textos de notificaciones/alarma corregidos: con la app cerrada no suenan ni llegan.
+- Cron con respaldo cada 3 h. `PRUEBAS-CELULAR.md`: lista de pruebas para gente con iPhone/Android.

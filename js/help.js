@@ -143,7 +143,9 @@ function destinations(modo, tipo, text) {
   const none = rows.length || near.length ? "" : `<div class="al-empty">Todavía no tenemos un centro verificado que reciba «${esc(tipo)}» por mensaje. Compartilo con vecinos, tu parroquia o comisión vecinal.</div>`;
   const body = encodeURIComponent(`Nombre del centro:\nCiudad / zona que cubre:\nTipo de ayuda que recibe o da:\nWhatsApp / teléfono:\nPágina oficial donde está publicado ese contacto (obligatorio):\n`);
   const suggest = `<small class="muted">¿Conocés un centro que falte? <a target="_blank" rel="noopener noreferrer" href="${SUGGEST_URL}?title=${encodeURIComponent("Sumar centro de ayuda")}&body=${body}">Proponelo</a> (solo lo agregamos si el contacto está publicado por la propia institución).</small>`;
-  return `${emerg}<b class="rs-to-t">Enviar a centros que reciben esto</b>${rows.join("")}${near.join("")}${none}${suggest}`;
+  const oldDays = (Date.now() - Date.parse(CHECKED)) / 864e5;
+  const stale = oldDays > 180 ? `<div class="stale-note">⚠️ Estos contactos se verificaron hace más de 6 meses (${CHECKED}). Confirmá antes de enviar.</div>` : "";
+  return `${emerg}${stale}<b class="rs-to-t">Enviar a centros que reciben esto</b>${rows.join("")}${near.join("")}${none}${suggest}`;
 }
 
 function solidarity() {

@@ -112,7 +112,8 @@ async function toggleRadar() {
     M.radar = window.L.tileLayer(`${j.host}${last.path}/256/{z}/{x}/{y}/4/1_1.png`, { opacity: 0.75, maxNativeZoom: 7, maxZoom: 18, attribution: '<a href="https://www.rainviewer.com/">RainViewer</a>' }).addTo(M.map);
     M.radarOn = true;
     const t = new Intl.DateTimeFormat("es-PY", { timeZone: "America/Asuncion", hour: "2-digit", minute: "2-digit", hour12: false }).format(last.time * 1000);
-    $("radarNote").textContent = `Radar observado ${t} · la cobertura de radares en Paraguay es parcial`;
+    const age = Math.round((Date.now() / 1000 - last.time) / 60);
+    $("radarNote").textContent = `Radar observado ${t} (hace ${age} min) · fuente RainViewer · la cobertura de radares en Paraguay es parcial` + (age > 45 ? " · ⚠️ imagen atrasada, puede no mostrar la lluvia actual" : "");
   } catch (e) {
     btn.classList.remove("active");
     $("radarNote").textContent = "Radar no disponible ahora.";

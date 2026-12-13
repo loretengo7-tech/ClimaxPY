@@ -133,3 +133,4 @@
 .rs-emerg{padding:10px 12px;border-radius:12px;background:rgba(220,60,60,.12);border:1px solid rgba(220,60,60,.35);display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
 .hp-wa{background:#1f7a47;border-color:#2aa760}
 .rs-to .hp-main small{display:block}
+.stale-note{padding:8px 10px;border-radius:10px;background:rgba(240,180,40,.12);border:1px solid rgba(240,180,40,.35);font-size:12.5px;margin-bottom:8px}

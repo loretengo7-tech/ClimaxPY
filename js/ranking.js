@@ -22,7 +22,31 @@ async function load() {
   }
 }
 
+// Verificación de alertas (scripts/verify-alerts.mjs)
+async function loadAlerts() {
+  const box = $("rkAlerts");
+  try {
+    const r = await fetch(CAL_URL.replace("calibration.json", "alerts-verify.json"), { cache: "no-cache" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const v = await r.json(), s = v.storm || {}, rn = v.rain || {};
+    const done = (s.hits || 0) + (s.false || 0), doneR = (rn.hits || 0) + (rn.false || 0);
+    const line = (name, x, n) => n < 5
+      ? `<li><b>${name}:</b> todavía pocas alertas terminadas para medir (${n}). Hacen falta al menos 5.</li>`
+      : `<li><b>${name}:</b> ${x.hitRate}% de las alertas se cumplieron (${x.hits} de ${n}) · ${x.false} falsas alarmas${x.medianLeadH != null ? ` · anticipación típica ${x.medianLeadH} h` : ""}</li>`;
+    box.innerHTML = `<b>¿Acertaron nuestras alertas? · últimos ${v.days} días</b><ul class="sl-tips">
+      ${line("Tormentas", s, done)}${line("Lluvia", rn, doneR)}
+      ${s.observed ? `<li><b>Tormentas observadas en aeropuertos:</b> ${s.observed} · avisadas antes: ${s.detected}%</li>` : ""}
+      <li class="muted">${v.pending || 0} alertas en curso, se evalúan cuando termina su horario.</li></ul>
+      <small class="muted">${esc(v.method)} Actualizado ${new Date(v.updated).toLocaleString("es-PY", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}.</small>`;
+  } catch (e) {
+    box.innerHTML = `<b>¿Acertaron nuestras alertas?</b><div class="al-empty">La verificación de alertas empieza a publicarse con la próxima actualización horaria.</div>`;
+  }
+}
+
 function render(c) {
+  loadAlerts();
+  const ageH = (Date.now() - Date.parse(c.updated)) / 36e5;
+  if (ageH > 4) setTimeout(() => $("rkBox").insertAdjacentHTML("afterbegin", `<div class="stale-note">⚠️ La verificación no se actualiza desde hace ${Math.round(ageH)} h. Los números pueden estar atrasados.</div>`), 0);
   const rows = Object.entries(c.models || {}).filter(([, m]) => m.n >= 10).sort((a, b) => a[1].mae - b[1].mae);
   const upd = new Date(c.updated).toLocaleString("es-PY", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   setState("rkState", rows.length ? "ok" : "warn", `${(c.pairs || 0).toLocaleString("es-PY")} comparaciones · ${upd}`);

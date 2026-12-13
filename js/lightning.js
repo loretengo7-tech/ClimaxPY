@@ -63,6 +63,8 @@ async function load() {
     latest = tries.find(Boolean) || null;
   }
   if (token !== R.token) return;
+  // La miniatura a veces se publica antes que la imagen grande: usamos el cuadro anterior (5 min) para no pedir uno inexistente.
+  if (latest) latest = new Date(latest - 300e3);
   const c = latest ? Array.from({ length: 7 }, (_, k) => { const d = new Date(latest - k * 300e3); return { d, url: url(d, "900x540") }; }) : [];
   const res = await Promise.all(c.map(x => loadImage(x.url, 20000, true).then(img => ({ ...x, img })).catch(() => null)));
   if (token !== R.token) return;
