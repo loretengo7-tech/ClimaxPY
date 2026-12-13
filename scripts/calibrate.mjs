@@ -91,6 +91,10 @@ async function main() {
         fc = Array.isArray(d) ? d : [d];
       } catch (e) { log.push("Open-Meteo no respondió: " + e.message); }
     }
+    if (fc && fc[0] && fc[0].hourly) {
+      const empty = Object.entries(MODELS).filter(([, api]) => !(fc[0].hourly["temperature_2m_" + api] || []).some(num)).map(([id]) => id);
+      if (empty.length) log.push("modelos sin datos en esta corrida: " + empty.join(", ") + " · claves recibidas: " + Object.keys(fc[0].hourly).join(","));
+    }
     if (fc) {
       stations.forEach((s, i) => {
         const h = fc[i] && fc[i].hourly; if (!h) return;
@@ -99,7 +103,9 @@ async function main() {
           if (j < 0) continue;
           const m = {};
           for (const [id, api] of Object.entries(MODELS)) { const x = fill(h["temperature_2m_" + api] || [])[j]; if (num(x)) m[id] = r1(x); }
-          if (Object.keys(m).length && !pending.some(p => p.st === s.id && p.v === v && p.l === L)) pending.push({ st: s.id, v, l: L, m });
+          const ex = pending.find(p => p.st === s.id && p.v === v && p.l === L);
+          if (ex) { for (const [id, x] of Object.entries(m)) if (!(id in ex.m)) ex.m[id] = x; }
+          else if (Object.keys(m).length) pending.push({ st: s.id, v, l: L, m });
         }
       });
     }
