@@ -229,6 +229,8 @@ async function loadOneModel(m, place, key, ctrl) {
 
 function updateModelsSummary() {
   const done = MODELS.filter(m => m.id in state.modelData);
+  // Para módulos independientes (CLIMA PY+): cuando terminaron todos los modelos.
+  if (done.length === MODELS.length) document.dispatchEvent(new CustomEvent("climapy:models", { detail: { key: placeKey(state.place), models: Object.assign({}, state.modelData) } }));
   const ok = MODELS.filter(m => state.modelData[m.id]);
   if (done.length < MODELS.length) setSource("models", "loading", `Respondieron ${ok.length}/3`);
   else setSource("models", ok.length === 3 ? "ok" : ok.length ? "warn" : "error", `${ok.length}/3 disponibles`);

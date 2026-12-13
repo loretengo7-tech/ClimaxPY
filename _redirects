@@ -1,0 +1,8 @@
+# Proxies de Netlify (sin servidor propio): solo para fuentes oficiales que no permiten CORS.
+# Observaciones METAR (NOAA Aviation Weather Center)
+/proxy/metar  https://aviationweather.gov/api/data/metar  200
+# DMH/DINAC: alturas de ríos y página de avisos vigentes
+/proxy/dmh/nivel-rio/*  https://www.meteorologia.gov.py/nivel-rio/:splat  200
+/proxy/dmh/avisos  https://www.meteorologia.gov.py/avisos/  200
+# OpenStreetMap Overpass (respaldo si el navegador no puede conectar directo)
+/proxy/overpass  https://overpass-api.de/api/interpreter  200

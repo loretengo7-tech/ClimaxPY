@@ -16,6 +16,7 @@
 <link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
 <link rel="stylesheet" href="/css/app.css?v=4">
 <link rel="stylesheet" href="/css/alerts.css?v=1">
+<link rel="stylesheet" href="/css/platform.css?v=1">
 </head>
 <body data-sky="clear" class="is-loading">
 <canvas id="skyfx" aria-hidden="true"></canvas>
@@ -30,8 +31,11 @@
     <nav class="nav" aria-label="Secciones">
       <a href="#top" class="active"><svg viewBox="0 0 24 24"><path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3z"/></svg><span>Ahora</span></a>
       <a href="#alertas" class="nav-alert"><svg viewBox="0 0 24 24"><path d="M12 2L1 21h22zm1 15h-2v2h2zm0-7h-2v5h2z"/></svg><span>Alertas</span><em id="navAlertBadge" hidden>0</em></a>
-      <a href="#horas"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 10.4l4 2.3-1 1.7-5-2.9V6h2z"/></svg><span>Horas</span></a>
-      <a href="#dias"><svg viewBox="0 0 24 24"><path d="M7 2h2v2h6V2h2v2h3v18H4V4h3zm-1 8v10h12V10z"/></svg><span>7 días</span></a>
+      <a href="#precision"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 4a6 6 0 1 1 0 12 6 6 0 0 1 0-12zm0 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg><span>CLIMA PY+</span></a>
+      <a href="#rios"><svg viewBox="0 0 24 24"><path d="M2 15c2 0 2-1.5 4-1.5S8 15 10 15s2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 4-1.5V16c-2 0-2 1.5-4 1.5S16 16 14 16s-2 1.5-4 1.5S8 16 6 16s-2 1.5-4 1.5zm0-5c2 0 2-1.5 4-1.5S8 10 10 10s2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 4-1.5V11c-2 0-2 1.5-4 1.5S16 11 14 11s-2 1.5-4 1.5S8 11 6 11s-2 1.5-4 1.5z"/></svg><span>Ríos</span></a>
+      <a href="#ayuda"><svg viewBox="0 0 24 24"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/></svg><span>Ayuda</span></a>
+      <a href="#reportes"><svg viewBox="0 0 24 24"><path d="M4 2h2v20H4zm3 1h12l-3 4.5L19 12H7z"/></svg><span>Reportes</span></a>
+      <a href="#envivo"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M5.6 5.6l1.4 1.4a7 7 0 0 0 0 10l-1.4 1.4a9 9 0 0 1 0-12.8zm12.8 0a9 9 0 0 1 0 12.8L17 17a7 7 0 0 0 0-10z"/></svg><span>En vivo</span></a>
       <a href="#espacio"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.9 9h-3a15 15 0 0 0-1.3-5.6A8 8 0 0 1 18.9 11zM12 4c.9 1.2 1.8 3.7 2 7h-4c.2-3.3 1.1-5.8 2-7zM9.4 5.4A15 15 0 0 0 8.1 11h-3a8 8 0 0 1 4.3-5.6zM5.1 13h3a15 15 0 0 0 1.3 5.6A8 8 0 0 1 5.1 13zM12 20c-.9-1.2-1.8-3.7-2-7h4c-.2 3.3-1.1 5.8-2 7zm2.6-1.4a15 15 0 0 0 1.3-5.6h3a8 8 0 0 1-4.3 5.6z"/></svg><span>Espacio</span></a>
       <a href="#mapa"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg><span>Mapa</span></a>
       <a href="#modelos"><svg viewBox="0 0 24 24"><path d="M3 20h18v2H3zM5 10h3v8H5zm5.5-6h3v14h-3zM16 13h3v5h-3z"/></svg><span>Modelos</span></a>
@@ -133,6 +137,20 @@
     </div>
   </section>
 
+
+  <section id="precision" class="section reveal">
+    <div class="section-head"><div><h2>CLIMA PY+ · pronóstico propio</h2><p>Modelos de Europa, EE.&nbsp;UU. y Alemania, corregidos con lo que se mide ahora en <span id="ppPlace">tu zona</span></p></div><span class="al-state" id="ppState" data-kind="loading">Preparando…</span></div>
+    <div class="pp-grid">
+      <div class="card panel" id="ppObs"><div class="pp-wait"><span class="spinner"></span> Leyendo estaciones…</div></div>
+      <div class="card panel"><div id="ppForecast"><div class="pp-wait"><span class="spinner"></span> Esperando los modelos…</div></div></div>
+    </div>
+    <div class="card panel pp-foot">
+      <div id="ppVerif" class="pp-verif"></div>
+      <div class="pp-stations"><small>Estaciones con observación reciente (METAR · NOAA AWC):</small><div id="ppStations"></div></div>
+      <details class="al-criteria"><summary>¿Cómo funciona?</summary><p>1) Leemos las observaciones reales de los aeropuertos de Paraguay y de países vecinos. 2) Medimos cuánto se equivocó cada modelo (ECMWF, GFS, ICON) en la última hora. 3) El modelo que acierta más pesa más. 4) Corregimos el sesgo, que se va desvaneciendo en unas 6 horas. 5) Verificamos: guardamos el pronóstico y, cuando llega la medición real, calculamos el error de CLIMA PY+ y de cada modelo. Es una técnica estándar de posprocesamiento; no es un pronóstico oficial.</p></details>
+    </div>
+  </section>
+
   <section id="horas" class="section reveal">
     <div class="section-head"><div><h2>Próximas 24 horas</h2><p>Temperatura y probabilidad de lluvia · hora local de la localidad</p></div></div>
     <div class="card panel">
@@ -148,6 +166,81 @@
   <section id="dias" class="section reveal">
     <div class="section-head"><div><h2>Próximos 7 días</h2><p>Tocá un día para ver más detalles</p></div></div>
     <div class="card panel days" id="days"><div class="sk-rows"><i></i><i></i><i></i><i></i></div></div>
+  </section>
+
+
+  <section id="rios" class="section reveal">
+    <div class="section-head"><div><h2>Río PY</h2><p>Altura de los ríos según la DMH/DINAC · tendencia del caudal según GloFAS</p></div><span class="al-state" id="rvState" data-kind="wait">Se carga al llegar</span></div>
+    <div class="rv-grid">
+      <div class="card panel rv-listbox"><div id="rvList"><div class="sk-rows"><i></i><i></i><i></i></div></div></div>
+      <div class="card panel" id="rvDetail"><div class="pp-wait">Elegí una estación.</div></div>
+    </div>
+    <p class="muted small rv-note">La barra de cada estación muestra el nivel actual entre su mínimo y su máximo histórico oficiales. CLIMA PY no define umbrales de alerta: para avisos de crecida, seguí a la DMH y a la SEN.</p>
+  </section>
+
+  <section id="ayuda" class="section reveal">
+    <div class="section-head"><div><h2>Centros de ayuda</h2><p>Lugares cercanos según OpenStreetMap · Red Solidaria</p></div><span class="al-state" id="hpState" data-kind="wait">Se carga al llegar</span></div>
+    <div class="quick" id="hpCats"></div>
+    <div class="hp-grid">
+      <div class="card panel hp-listbox" id="hpList"></div>
+      <div class="card mapbox"><div id="hpMap" class="map hp-map"></div></div>
+    </div>
+    <div class="card panel rs">
+      <div class="al-head"><div><span class="al-tag auto">RED SOLIDARIA</span><b>Pedí u ofrecé ayuda</b></div></div>
+      <form id="rsForm" class="rs-form">
+        <div class="seg small"><label><input type="radio" name="modo" value="necesito" checked> Necesito</label><label><input type="radio" name="modo" value="ofrezco"> Ofrezco</label></div>
+        <select name="tipo" aria-label="Tipo de ayuda"><option>Agua</option><option>Alimentos</option><option>Ropa / abrigo</option><option>Medicamentos</option><option>Transporte</option><option>Alojamiento / evacuación</option><option>Mano de obra / limpieza</option><option>Otro</option></select>
+        <input name="detalle" placeholder="¿Qué y cuánto? Ej.: agua para 4 personas" maxlength="200">
+        <input name="zona" placeholder="Barrio, ciudad o referencia" maxlength="120">
+        <input name="contacto" placeholder="Contacto (opcional)" maxlength="60">
+        <button class="btn-primary" type="submit">Preparar mensaje</button>
+      </form>
+      <pre id="rsPreview" class="rs-preview"></pre>
+      <div class="rs-act"><button class="btn-primary" id="rsShare" hidden>Compartir…</button><a class="hp-btn" id="rsWa" target="_blank" rel="noopener noreferrer" hidden>WhatsApp</a></div>
+      <small id="rsMsg" class="muted">No guardamos tu pedido en ningún servidor: armamos el mensaje y vos elegís a quién mandarlo (vecinos, iglesia, comisión vecinal, organizaciones).</small>
+    </div>
+  </section>
+
+  <section id="reportes" class="section reveal">
+    <div class="section-head"><div><h2>Mapa ciudadano</h2><p>Reportá situaciones de riesgo · eventos confirmados por NASA</p></div></div>
+    <div class="hp-grid">
+      <div class="card panel">
+        <form id="rpForm" class="rs-form">
+          <select id="rpCat" aria-label="Categoría"></select>
+          <textarea id="rpDesc" rows="3" maxlength="400" placeholder="¿Qué pasa? Ej.: la calle está cubierta de agua hasta la rodilla"></textarea>
+          <div class="rp-where"><button type="button" class="chip" id="rpGps">📍 Usar mi ubicación</button><small>o tocá el mapa · <b id="rpWhere">sin ubicación</b></small></div>
+          <label class="rp-photo">📷 Foto (opcional)<input type="file" id="rpPhoto" accept="image/*" capture="environment"></label><small id="rpPhotoInfo" class="muted"></small>
+          <button class="btn-primary" type="submit">Guardar reporte</button>
+          <small id="rpMsg" class="muted">Los reportes se guardan en tu dispositivo como «Reportado · no verificado» y podés compartirlos. Si hay peligro para personas, llamá al 911.</small>
+        </form>
+        <div class="rp-states"><b>Estados:</b> Reportado → Pendiente de verificación → Confirmado / Resuelto / Descartado. Solo una fuente verificable puede marcar algo como confirmado.</div>
+      </div>
+      <div class="card mapbox"><div id="rpMap" class="map hp-map"></div></div>
+    </div>
+    <div class="hp-grid">
+      <div class="card panel"><b>Mis reportes</b><div id="rpList"></div></div>
+      <div class="card panel"><b>Eventos confirmados · NASA EONET</b><ul id="eoList" class="lv-list"></ul></div>
+    </div>
+  </section>
+
+  <section id="envivo" class="section reveal">
+    <div class="section-head"><div><h2>Paraguay en vivo</h2><p>Información pública verificable, en un solo lugar</p></div></div>
+    <div class="lv-grid">
+      <div class="card panel"><b>📢 Canal oficial DMH/DINAC</b><ul id="lvFeed" class="lv-list"><li class="muted">Cargando…</li></ul></div>
+      <div class="card panel"><b>🛰️ Observado ahora en aeropuertos</b><ul id="lvObs" class="lv-list"><li class="muted">Cargando…</li></ul><b>🔥 Eventos naturales (NASA EONET)</b><ul id="lvEvents" class="lv-list"><li class="muted">Cargando…</li></ul></div>
+      <div class="card panel"><b>🔔 Avisos en este dispositivo</b><p class="muted small">Te avisamos cuando la DMH publica un aviso o boletín especial, o cuando estimamos un riesgo alto para tu localidad. Sirve con la app abierta o instalada; no garantiza avisos con el teléfono bloqueado.</p><button class="btn-primary" id="ntToggle">Activar avisos</button><small id="ntState" class="muted"></small>
+        <b class="lv-links-t">Organismos oficiales</b>
+        <div class="lv-links">
+          <a href="https://www.meteorologia.gov.py/" target="_blank" rel="noopener noreferrer">DMH · Meteorología</a>
+          <a href="https://www.sen.gov.py/" target="_blank" rel="noopener noreferrer">SEN · Emergencias</a>
+          <a href="https://www.ande.gov.py/" target="_blank" rel="noopener noreferrer">ANDE · Energía</a>
+          <a href="https://www.essap.com.py/" target="_blank" rel="noopener noreferrer">ESSAP · Agua</a>
+          <a href="https://www.mopc.gov.py/" target="_blank" rel="noopener noreferrer">MOPC · Rutas</a>
+          <a href="https://www.mades.gov.py/" target="_blank" rel="noopener noreferrer">MADES · Ambiente</a>
+        </div>
+        <small class="muted">Estos organismos no ofrecen datos abiertos que podamos leer automáticamente; se enlazan sus sitios.</small>
+      </div>
+    </div>
   </section>
 
   <section id="espacio" class="section reveal">
@@ -227,7 +320,13 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <noscript><div class="noscript">CLIMA PY necesita JavaScript para mostrar el pronóstico.</div></noscript>
 <script type="module" src="/js/app.js?v=4"></script>
-<script type="module" src="/js/alerts.js?v=1"></script>
+<script type="module" src="/js/alerts.js?v=2"></script>
+<script type="module" src="/js/precision.js?v=1"></script>
+<script type="module" src="/js/rivers.js?v=1"></script>
+<script type="module" src="/js/help.js?v=1"></script>
+<script type="module" src="/js/reports.js?v=1"></script>
+<script type="module" src="/js/live.js?v=1"></script>
+<script type="module" src="/js/notify.js?v=1"></script>
 <script nomodule src="/js/legacy.js"></script>
 </body>
 </html>

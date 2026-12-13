@@ -115,6 +115,7 @@ async function loadAuto(place) {
     if (!d.hourly || !Array.isArray(d.hourly.time)) throw new Error("Respuesta incompleta");
     A.auto = evaluate(d);
     A.autoAt = Date.now();
+    document.dispatchEvent(new CustomEvent("climapy:alerts", { detail: A.auto.filter(a => a.level >= 2).map(a => ({ key: "auto:" + place.name + a.id + Math.round(a.from / 36e5), title: "CLIMA PY · " + a.title, body: `${place.name}: ${a.detail} (estimación automática, no oficial)` })) }));
     renderAuto();
     record(A.auto.map(a => ({ kind: "auto", place: place.name, title: a.title, level: a.level, at: Date.now(), from: a.from })));
   } catch (e) {
@@ -141,7 +142,8 @@ async function loadOfficial() {
       getJSON(DMH + "today_weather?per_page=1&_fields=date,acf").catch(() => []),
       getJSON(DMH + "sigmet?per_page=3&_fields=date,title,acf").catch(() => [])
     ]);
-    A.official = { pub, today, sig, at: Date.now() };
+    const aviso = await fetch("/proxy/dmh/avisos").then(r => r.ok ? r.text() : null).then(parseAviso).catch(() => null);
+    A.official = { pub, today, sig, aviso, at: Date.now() };
     try { localStorage.setItem(LS_DMH, JSON.stringify({ at: Date.now(), data: A.official })); } catch (_) {}
     renderOfficial(false);
   } catch (e) {
@@ -153,6 +155,21 @@ async function loadOfficial() {
     $("alOffRetry").onclick = () => { localStorage.removeItem(LS_DMH); loadOfficial(); };
     updateBanner();
   }
+}
+
+// Página oficial /avisos/ (HTML) leída vía proxy de Netlify. Si no hay aviso dice "No hay aviso meteorológico vigente".
+export function parseAviso(html) {
+  if (!html) return null;
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  doc.querySelectorAll("script,style,nav,header,footer").forEach(n => n.remove());
+  const txt = (doc.body ? doc.body.textContent : "").replace(/\s+/g, " ");
+  const i = txt.search(/Detalle de Aviso Meteorol[oó]gico/i);
+  if (i < 0) return null;
+  let part = txt.slice(i).replace(/Detalle de Aviso Meteorol[oó]gico/i, "").trim();
+  const end = part.search(/Inicio Aviso meteorol[oó]gico|Pron[oó]stico del interior|Centro Meteorol[oó]gico Nacional/i);
+  if (end > 0) part = part.slice(0, end).trim();
+  if (/no hay aviso/i.test(part.slice(0, 60))) return { active: false, text: part.slice(0, 80) };
+  return part.length > 10 ? { active: true, text: part } : null;
 }
 
 // ---------- render ----------
@@ -185,13 +202,16 @@ function renderOfficial(cached, stale) {
   const special = items.filter(i => /especial|alerta|aviso/i.test(i.title) && !/caacup/i.test(i.title));
   const recentSpecial = special.filter(i => now - i.date < 48 * 3600e3);
   const rivers = items.find(i => /altura de r[ií]os/i.test(i.title));
-  A.officialActive = recentSpecial;
+  A.officialActive = (o.aviso && o.aviso.active ? [{ title: "Aviso meteorológico vigente: " + o.aviso.text.slice(0, 90), date: o.at }] : []).concat(recentSpecial);
+  document.dispatchEvent(new CustomEvent("climapy:alerts", { detail: A.officialActive.map(i => ({ key: "off:" + i.title + i.date, title: "⚠️ DMH · oficial", body: i.title })) }));
   const t = o.today && o.today[0] && o.today[0].acf;
   const sig = (o.sig || []).filter(s => now - Date.parse(s.date + "-03:00") < 6 * 3600e3);
 
   setOffState(recentSpecial.length ? "warn" : "ok", (stale ? "Sin conexión · " : "") + (recentSpecial.length ? "Boletín especial reciente" : "Conectado") + (cached ? " · guardado " + new Intl.DateTimeFormat("es-PY", { hour: "2-digit", minute: "2-digit", hour12: false }).format(o.at) : ""));
   let html = "";
-  html += `<a class="al-official-link" href="https://www.meteorologia.gov.py/avisos/" target="_blank" rel="noopener noreferrer"><b>Ver aviso meteorológico vigente (DMH)</b><small>La DMH no publica sus avisos en formato de datos abierto; se consulta en su sitio oficial.</small></a>`;
+  html += o.aviso && o.aviso.active
+    ? `<a class="al-card l3 al-doc al-vigente" href="https://www.meteorologia.gov.py/avisos/" target="_blank" rel="noopener noreferrer"><span class="al-ico al-official" aria-hidden="true"></span><span class="al-main"><b>AVISO METEOROLÓGICO VIGENTE · DMH</b><small>${esc(o.aviso.text.slice(0, 420))}</small></span><span class="al-lvl">Oficial</span></a>`
+    : `<a class="al-official-link" href="https://www.meteorologia.gov.py/avisos/" target="_blank" rel="noopener noreferrer"><b>${o.aviso ? "DMH: no hay aviso meteorológico vigente" : "Ver aviso meteorológico vigente (DMH)"}</b><small>${o.aviso ? "Leído de la página oficial de avisos · " + fmtDT(o.at) : "No se pudo leer la página oficial; tocá para abrirla."}</small></a>`;
   html += recentSpecial.length
     ? recentSpecial.map(i => `<a class="al-card l3 al-doc" href="${esc(i.file || i.link)}" target="_blank" rel="noopener noreferrer"><span class="al-ico al-official" aria-hidden="true"></span><span class="al-main"><b>${esc(i.title)}</b><small>DMH/DINAC · emitido ${fmtDT(i.date)} · documento oficial (PDF)</small></span><span class="al-lvl">Oficial</span></a>`).join("")
     : `<div class="al-empty ok">Sin boletines especiales de la DMH en las últimas 48 h.</div>`;

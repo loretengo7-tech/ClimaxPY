@@ -50,11 +50,15 @@ Open-Meteo gratuito permite 10 000 consultas/día **por IP**. Cada usuario usa s
 |---|---|---|
 | 0 · Protección | ✅ | Repositorio Git con etiqueta `v4-restauracion` (versión previa intacta). |
 | 1 · Alertas | ✅ | `js/alerts.js` + `css/alerts.css`, módulo aislado. Única integración: evento `climapy:place` emitido por `app.js`. |
-| 2 · Mapa ciudadano | Pendiente | Requiere un servicio externo que almacene reportes y una moderación real. Sin eso, solo una demo rotulada. |
-| 3 · Río PY | Pendiente | La DMH publica a diario el "Boletín Diario de Altura de Ríos" (PDF) en su API. Falta ubicar datos numéricos abiertos de estaciones. |
-| 4 · Centros de ayuda | Pendiente | Candidato: OpenStreetMap/Overpass (hospitales, bomberos, policía), mostrando la fecha de cada dato. |
-| 5 · Paraguay en vivo | Pendiente | Falta verificar fuentes oficiales abiertas (ANDE, ESSAP, MOPC). |
-| 6 · Notificaciones | Pendiente | Web Push en iOS necesita una PWA instalada y un servidor de envío. Hoy: aviso dentro de la app + compartir. |
+| 2 · Mapa ciudadano | ✅ (local) | `js/reports.js`. Los reportes se guardan solo en el dispositivo y se pueden compartir. Son colectivos solo con un servicio de almacenamiento y moderación, que requiere tu autorización. Capa NASA EONET (eventos de los últimos 30 días). |
+| 3 · Río PY | ✅ | `js/rivers.js`. Tabla DMH de 31 estaciones (vía proxy de Netlify), serie de 60 días y máximo/mínimo histórico oficial, más un pronóstico de caudal GloFAS (Open-Meteo Flood API, modelo) para 30 días. |
+| 4 · Centros de ayuda | ✅ | `js/help.js`. OpenStreetMap/Overpass (directo, o vía `/proxy/overpass`). Red Solidaria solo arma un mensaje para compartir; no guarda nada. |
+| 5 · Paraguay en vivo | ✅ | `js/live.js`. Publicaciones DMH, fenómenos METAR observados ahora, EONET y enlaces a los organismos oficiales. |
+| 6 · Notificaciones | ✅ (opt-in) | `js/notify.js` + `sw.js`. Avisos del navegador al tener la app abierta, más Periodic Sync solo en Chrome Android. En iOS hace falta instalar la PWA y no hay entrega garantizada. |
+| CLIMA PY+ | ✅ | `js/precision.js`. Mezcla ECMWF, GFS e ICON ponderada por el error de cada modelo frente al METAR más cercano (≤ 90 km), con corrección de sesgo que decae en 6 h. Verificación MAE local por dispositivo. Es posprocesamiento propio, no un pronóstico oficial. |
+
+### Proxies de `_redirects`
+DMH (ríos, avisos), aviationweather.gov (METAR) y Overpass no envían CORS. Netlify los reenvía (status 200) sin servidor propio ni claves.
 
 ### Fuentes de alertas (verificadas el 13/12/2026)
 - **DMH/DINAC (oficial):** `https://www.meteorologia.gov.py/wp-json/wp/v2/` → `publish` (boletines especiales, ríos), `today_weather`, `sigmet`. CORS habilitado. El aviso vigente de `/avisos/` no está en la API: se enlaza.

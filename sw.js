@@ -1,8 +1,8 @@
 // CLIMA PY — Service Worker v3.
 // Red primero para la app (HTML/JS/CSS): una versión nueva publicada en Netlify llega siempre.
 // La caché solo se usa sin conexión. Las APIs meteorológicas NUNCA se guardan aquí.
-const CACHE = "clima-py-v5";
-const CORE = ["/", "/index.html", "/css/app.css?v=4", "/js/app.js?v=4", "/js/api.js", "/js/weather.js", "/js/charts.js", "/js/map.js", "/js/space.js", "/js/fx.js", "/js/loader.js", "/js/alerts.js?v=1", "/css/alerts.css?v=1", "/manifest.webmanifest", "/icon.svg"];
+const CACHE = "clima-py-v6";
+const CORE = ["/", "/index.html", "/css/app.css?v=4", "/js/app.js?v=4", "/js/api.js", "/js/weather.js", "/js/charts.js", "/js/map.js", "/js/space.js", "/js/fx.js", "/js/loader.js", "/js/alerts.js?v=2", "/css/alerts.css?v=1", "/css/platform.css?v=1", "/js/precision.js?v=1", "/js/rivers.js?v=1", "/js/help.js?v=1", "/js/reports.js?v=1", "/js/live.js?v=1", "/js/notify.js?v=1", "/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", e => {
   self.skipWaiting();
@@ -33,4 +33,21 @@ self.addEventListener("fetch", e => {
       })
       .catch(() => caches.match(req).then(hit => hit || (req.mode === "navigate" ? caches.match("/index.html") : Response.error())))
   );
+});
+
+// Notificaciones: tocar abre la app en Alertas.
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: "window" }).then(cs => cs.length ? cs[0].focus() : self.clients.openWindow((e.notification.data && e.notification.data.url) || "/")));
+});
+
+// Comprobación periódica en segundo plano (solo navegadores que la soportan, p. ej. Chrome Android con la app instalada).
+self.addEventListener("periodicsync", e => {
+  if (e.tag !== "climapy-alerts") return;
+  e.waitUntil((async () => {
+    const r = await fetch("https://www.meteorologia.gov.py/wp-json/wp/v2/publish?per_page=10&_fields=id,date_gmt,title");
+    const list = await r.json();
+    const recent = list.filter(p => /especial|alerta|aviso/i.test(p.title.rendered) && Date.now() - Date.parse(p.date_gmt + "Z") < 3 * 3600e3);
+    for (const p of recent) await self.registration.showNotification("⚠️ DMH · oficial", { body: p.title.rendered.replace(/<[^>]+>/g, ""), tag: "dmh-" + p.id, icon: "/icon-192.png", data: { url: "/#alertas" } });
+  })().catch(() => {}));
 });

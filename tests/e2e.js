@@ -99,6 +99,48 @@ async function setup(ctx, opts = {}) {
   await page.click('#alAuto .al-card summary');
   await page.waitForTimeout(600);
   await page.screenshot({ path: OUT + '/desktop-alerts.png' });
+  // CLIMA PY+ (METAR real vía proxy + modelos)
+  await page.evaluate(() => document.getElementById('precision').scrollIntoView());
+  await page.waitForFunction(() => ['ok', 'warn', 'error'].includes(document.getElementById('ppState').dataset.kind) && document.querySelector('#ppForecast .pp-marks'), null, { timeout: 30000 }).catch(() => {});
+  ok(/Medido ahora/.test(await page.textContent('#ppObs')), 'CLIMA PY+ · observación METAR real: ' + (await page.textContent('#ppObs .pp-obs-top').catch(() => 'no')).trim());
+  ok(!!(await page.$('#ppForecast .pp-marks')) && /peso/.test(await page.textContent('#ppForecast')), 'CLIMA PY+ · pronóstico corregido + pesos: ' + (await page.textContent('#ppForecast .pp-weights').catch(() => '')).trim().slice(0, 120));
+  ok((await page.$$('#ppStations span')).length >= 5, 'CLIMA PY+ · estaciones: ' + (await page.textContent('#ppStations')).slice(0, 120));
+  await page.screenshot({ path: OUT + '/desktop-precision.png' });
+  // Alerta: aviso vigente leído de la página oficial
+  ok(/DMH: no hay aviso meteorológico vigente|AVISO METEOROLÓGICO VIGENTE/.test(await page.textContent('#alOfficial')), 'Alertas · aviso vigente DMH leído vía proxy: ' + (await page.textContent('#alOfficial .al-official-link b, #alOfficial .al-vigente b').catch(() => '?')));
+  // Río PY
+  await page.evaluate(() => document.getElementById('rios').scrollIntoView());
+  await page.waitForSelector('.rv-card', { timeout: 40000 }).catch(() => {});
+  const nRios = (await page.$$('.rv-card')).length;
+  ok(nRios >= 10, 'Río PY · estaciones oficiales DMH: ' + nRios);
+  await page.waitForSelector('#rvDetail .rv-chart', { timeout: 60000 }).catch(() => {});
+  ok(/Asunci/.test(await page.textContent('#rvDetail .rv-head')) && !!(await page.$('#rvDetail .rv-chart')), 'Río PY · Asunción: ' + (await page.textContent('#rvDetail .rv-trend').catch(() => 'sin tendencia')).trim());
+  ok(/GloFAS/.test(await page.textContent('#rvDetail')), 'Río PY · caudal GloFAS: ' + (await page.textContent('#rvDetail .rv-sub p').catch(() => 'no')).trim().slice(0, 110));
+  await page.screenshot({ path: OUT + '/desktop-rios.png' });
+  // Ayuda (Overpass)
+  await page.evaluate(() => document.getElementById('ayuda').scrollIntoView());
+  await page.waitForFunction(() => ['ok', 'warn', 'error'].includes(document.getElementById('hpState').dataset.kind), null, { timeout: 70000 }).catch(() => {});
+  log.push('INFO Ayuda · OpenStreetMap/Overpass: ' + await page.textContent('#hpState'));
+  await page.fill('#rsForm [name=detalle]', 'agua para 4 personas'); await page.fill('#rsForm [name=zona]', 'Barrio Chacarita');
+  await page.click('#rsForm button[type=submit]');
+  ok(/NECESITO AYUDA/.test(await page.textContent('#rsPreview')) && /no se envió/i.test(await page.textContent('#rsMsg')), 'Red Solidaria · mensaje preparado sin simular envío');
+  // Reportes
+  await page.evaluate(() => document.getElementById('reportes').scrollIntoView());
+  await page.waitForSelector('#rpMap.leaflet-container', { timeout: 20000 }).catch(() => {});
+  await page.click('#rpMap', { position: { x: 200, y: 200 } });
+  await page.fill('#rpDesc', 'Calle cubierta de agua hasta la rodilla');
+  await page.click('#rpForm button[type=submit]');
+  ok(/Reportado/.test(await page.textContent('#rpList')) && /solo en este dispositivo/.test(await page.textContent('#rpList')), 'Mapa ciudadano · reporte guardado localmente como no verificado');
+  await page.waitForTimeout(3000);
+  log.push('INFO NASA EONET: ' + (await page.textContent('#eoList')).trim().slice(0, 100));
+  await page.screenshot({ path: OUT + '/desktop-reportes.png' });
+  // En vivo
+  await page.evaluate(() => document.getElementById('envivo').scrollIntoView());
+  await page.waitForFunction(() => !/Cargando/.test(document.getElementById('lvFeed').textContent) && !/Cargando/.test(document.getElementById('lvObs').textContent), null, { timeout: 30000 }).catch(() => {});
+  ok((await page.$$('#lvFeed li a')).length >= 5, 'En vivo · publicaciones oficiales DMH: ' + (await page.$$('#lvFeed li a')).length);
+  ok(!/Cargando|no disponibles/.test(await page.textContent('#lvObs')), 'En vivo · fenómenos observados: ' + (await page.textContent('#lvObs')).trim().slice(0, 110));
+  ok(!!(await page.$('#ntToggle')), 'Notificaciones · botón con explicación previa');
+  await page.screenshot({ path: OUT + '/desktop-envivo.png' });
   await page.evaluate(() => scrollTo(0, 0));
 
   // 2) Ciudades
@@ -227,7 +269,7 @@ async function setup(ctx, opts = {}) {
   await page.screenshot({ path: OUT + '/iphone-models.png' });
   await ctx.close();
 
-  ok(errors.filter(e => !/429|503|Failed to load resource|ERR_INTERNET|500|CLIMA PY · Open-Meteo|api.open-meteo.com.*CORS/.test(e)).length === 0, 'Sin errores JS inesperados: ' + JSON.stringify(errors.filter(e => !/429|503|Failed to load resource|ERR_INTERNET|500|CLIMA PY · Open-Meteo|api.open-meteo.com.*CORS/.test(e))).slice(0, 400));
+  ok(errors.filter(e => !/429|503|Failed to load resource|ERR_INTERNET|500|CLIMA PY · Open-Meteo|api.open-meteo.com.*CORS|overpass/.test(e)).length === 0, 'Sin errores JS inesperados: ' + JSON.stringify(errors.filter(e => !/429|503|Failed to load resource|ERR_INTERNET|500|CLIMA PY · Open-Meteo|api.open-meteo.com.*CORS|overpass/.test(e))).slice(0, 400));
   await browser.close();
   console.log(log.join('\n') + `\n\n${pass} OK · ${fail} fallas`);
 })().catch(e => { console.error(e); process.exit(1); });
