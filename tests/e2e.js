@@ -21,6 +21,9 @@ function fixture(lat, lon, model, days = 7) {
   hourly.wind_gusts_10m = hourly.time.map((t, i) => (i % 17 > 13 ? 72 : 25));
   hourly.relative_humidity_2m = hourly.time.map((t, i) => 45 + (i % 24) * 2);
   hourly.wind_speed_10m = hourly.time.map((t, i) => 4 + (i % 9));
+  hourly.cape = hourly.time.map((t, i) => (i % 17 > 13 ? 2900 : 300));
+  hourly.lifted_index = hourly.time.map((t, i) => (i % 17 > 13 ? -6 : 1));
+  hourly.uv_index = hourly.time.map((t, i) => { const h = i % 24; return h > 8 && h < 17 ? 9 : 0; });
   hourly.is_day = hourly.time.map(t => { const h = ((t - day0) / 3600) % 24; return h > 6 && h < 19 ? 1 : 0; });
   const daily = { time: series(7, 86400, day0, (i, t) => t) };
   daily.weather_code = [2, 61, 95, 3, 0, 1, 80];
@@ -57,7 +60,7 @@ async function setup(ctx, opts = {}) {
     if (opts.slowFor && Math.abs(lats[0] - opts.slowFor) < 0.01) await new Promise(r => setTimeout(r, 2500));
     let body = lats.length > 1 ? lats.map((la, i) => fixture(la, lons[i], model)) : fixture(lats[0], lons[0], model, +(u.searchParams.get('forecast_days') || 7));
     // Validar que solo se pidan variables documentadas
-    const known = ['temperature_2m','relative_humidity_2m','apparent_temperature','is_day','precipitation','weather_code','cloud_cover','pressure_msl','wind_speed_10m','wind_direction_10m','wind_gusts_10m','precipitation_probability','temperature_2m_max','temperature_2m_min','precipitation_sum','precipitation_probability_max','uv_index_max','sunrise','sunset','wind_speed_10m_max','et0_fao_evapotranspiration','soil_temperature_0cm','soil_moisture_0_to_1cm'];
+    const known = ['temperature_2m','relative_humidity_2m','apparent_temperature','is_day','precipitation','weather_code','cloud_cover','pressure_msl','wind_speed_10m','wind_direction_10m','wind_gusts_10m','precipitation_probability','temperature_2m_max','temperature_2m_min','precipitation_sum','precipitation_probability_max','uv_index_max','sunrise','sunset','wind_speed_10m_max','et0_fao_evapotranspiration','soil_temperature_0cm','soil_moisture_0_to_1cm','cape','lifted_index','uv_index'];
     for (const k of ['current','hourly','daily']) for (const v of (u.searchParams.get(k) || '').split(',').filter(Boolean)) if (!known.includes(v)) return route.fulfill({ status: 400, body: JSON.stringify({ error: true, reason: 'Unknown variable ' + v }) });
     route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
   });
@@ -70,6 +73,8 @@ async function setup(ctx, opts = {}) {
   const mk = async (o = {}, dev) => {
     const ctx = await browser.newContext(dev ? { ...devices[dev] } : { viewport: { width: 1360, height: 900 } });
     const calls = o.noRoute ? [] : await setup(ctx, o);
+    // La alarma real (p. ej. aviso vigente de la DMH) taparía la página: se prueba aparte.
+    if (!o.keepAlarm) await ctx.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '#alarmModal{display:none!important}'; document.head.appendChild(st); }));
     const page = await ctx.newPage();
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
@@ -97,7 +102,7 @@ async function setup(ctx, opts = {}) {
   ok(await page.getAttribute('#alOffState', 'data-kind') !== 'error', 'Alertas · DMH oficial (en vivo): ' + await page.textContent('#alOffState'));
   ok(!!(await page.$('.al-official-link, .al-vigente')), 'Alertas · enlace al aviso vigente oficial de la DMH');
   const autoTitles = await page.$$eval('#alAuto .al-card b', e => e.map(x => x.textContent));
-  ok(autoTitles.includes('Posibles tormentas') && autoTitles.some(t => /Ráfagas/.test(t)), 'Alertas · riesgos estimados: ' + autoTitles.join(', '));
+  ok(autoTitles.some(t => /Tormentas fuertes posibles|Posibles tormentas/.test(t)) && autoTitles.some(t => /Ráfagas/.test(t)), 'Alertas · riesgos estimados: ' + autoTitles.join(', '));
   ok(/Riesgo estimado por modelos/.test(await page.textContent('#alAuto')), 'Alertas · rotuladas como estimación (no oficial)');
   ok(!(await page.isHidden('#alertBanner')), 'Alertas · banner superior visible: ' + (await page.textContent('#alertBanner')).trim().slice(0, 80));
   ok((await page.$$('#alHistory li:not(.none)')).length > 0, 'Alertas · historial local registrado');
@@ -114,13 +119,13 @@ async function setup(ctx, opts = {}) {
   // Alerta: aviso vigente leído de la página oficial
   ok(/DMH: no hay aviso meteorológico vigente|AVISO METEOROLÓGICO VIGENTE/.test(await page.textContent('#alOfficial')), 'Alertas · aviso vigente DMH leído vía proxy: ' + (await page.textContent('#alOfficial .al-official-link b, #alOfficial .al-vigente b').catch(() => '?')));
   // Río PY
-  await page.evaluate(() => document.getElementById('rios').scrollIntoView());
-  await page.waitForSelector('.rv-card', { timeout: 40000 }).catch(() => {});
+  // Las secciones de arriba cargan datos y cambian de alto: se vuelve a enfocar Ríos hasta que cargue.
+  for (let k = 0; k < 20 && !(await page.$('.rv-card')); k++) { await page.evaluate(() => document.getElementById('rios').scrollIntoView()); await page.waitForTimeout(2000); }
   const nRios = (await page.$$('.rv-card')).length;
-  ok(nRios >= 10, 'Río PY · estaciones oficiales DMH: ' + nRios);
+  ok(nRios >= 10, 'Río PY · estaciones oficiales DMH: ' + nRios + (nRios ? '' : ' · ' + (await page.textContent('#rios')).replace(/\s+/g, ' ').slice(0, 200)));
   await page.waitForSelector('#rvDetail .rv-chart', { timeout: 60000 }).catch(() => {});
-  ok(/Asunci/.test(await page.textContent('#rvDetail .rv-head')) && !!(await page.$('#rvDetail .rv-chart')), 'Río PY · Asunción: ' + (await page.textContent('#rvDetail .rv-trend').catch(() => 'sin tendencia')).trim());
-  ok(/GloFAS/.test(await page.textContent('#rvDetail')), 'Río PY · caudal GloFAS: ' + (await page.textContent('#rvDetail .rv-sub p').catch(() => 'no')).trim().slice(0, 110));
+  ok(/Asunci/.test(await page.textContent('#rvDetail .rv-head', { timeout: 3000 }).catch(() => '')) && !!(await page.$('#rvDetail .rv-chart')), 'Río PY · Asunción: ' + (await page.textContent('#rvDetail', { timeout: 3000 }).catch(() => 'sin detalle')).replace(/\s+/g, ' ').trim().slice(0, 160));
+  ok(/GloFAS/.test(await page.textContent('#rvDetail', { timeout: 3000 }).catch(() => '')), 'Río PY · caudal GloFAS: ' + (await page.textContent('#rvDetail .rv-sub p').catch(() => 'no')).trim().slice(0, 110));
   await page.screenshot({ path: OUT + '/desktop-rios.png' });
   // Ayuda (Overpass)
   await page.evaluate(() => document.getElementById('ayuda').scrollIntoView());
@@ -160,6 +165,31 @@ async function setup(ctx, opts = {}) {
   ok((await page.$$('#emNums .em-num')).length === 3 && (await page.$$('#emGuides details')).length === 4, 'Emergencia · números y guías');
   await page.waitForFunction(() => /guardado el/.test(document.getElementById('emFc').textContent), null, { timeout: 5000 }).catch(() => {});
   ok(/guardado el/.test(await page.textContent('#emFc')), 'Emergencia · último pronóstico guardado: ' + (await page.textContent('#emFc .em-at').catch(() => '?')));
+  // Rayos (GLM real), salud, escuelas, ranking, widget, idioma, radio
+  for (const [sec, st] of [['rayos', 'rxState'], ['salud', 'slState'], ['escuelas', 'esState'], ['ranking', 'rkState']]) {
+    await page.evaluate(id => document.getElementById(id).scrollIntoView(), sec);
+    await page.waitForFunction(id => !/loading|wait/.test(document.getElementById(id).dataset.kind), st, { timeout: 45000 }).catch(() => {});
+  }
+  ok(await page.getAttribute('#rxState', 'data-kind') === 'ok' && !/Esperando/.test(await page.textContent('#rxInfo')), 'Rayos · GOES-19 GLM (en vivo): ' + await page.textContent('#rxState') + ' · ' + (await page.textContent('#rxInfo')).trim().slice(0, 120));
+  await page.screenshot({ path: OUT + '/desktop-rayos.png' });
+  ok((await page.$$('#slBox .sl-day')).length >= 3 && /mosquito/.test(await page.textContent('#slBox')), 'Salud · calor, UV y mosquito: ' + (await page.textContent('#slBox .sl-mq b').catch(() => '?')));
+  ok((await page.$$('#esBox .es-shift')).length === 2 && /no es una decisión oficial/i.test(await page.textContent('#esBox')), 'Escuelas · 2 turnos + aclaración no oficial: ' + (await page.textContent('#esBox .es-shift b').catch(() => '?')));
+  ok(await page.getAttribute('#rkState', 'data-kind') !== 'error', 'Ranking (GitHub, en vivo): ' + await page.textContent('#rkState') + ' · ' + (await page.textContent('#rkBox')).trim().slice(0, 100));
+  await page.evaluate(() => document.getElementById('widget').scrollIntoView());
+  await page.waitForTimeout(500);
+  ok(/widget\.html\?lat=/.test(await page.inputValue('#wgCode')), 'Widget · código generado: ' + (await page.inputValue('#wgCode')).slice(0, 90));
+  const wf = page.frameLocator('#wgFrame');
+  await wf.locator('#wTemp').filter({ hasText: /\d/ }).waitFor({ timeout: 15000 }).catch(() => {});
+  ok(/\d+°/.test(await wf.locator('#wTemp').textContent().catch(() => '')), 'Widget · vista previa con datos: ' + (await wf.locator('#w').textContent().catch(() => '')).replace(/\s+/g, ' ').trim().slice(0, 110));
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.click('[data-lang="gn"]');
+  ok((await page.textContent('#alertas .section-head h2')) === 'Ñemomarandu' && !(await page.isHidden('#langNote')), 'Idioma · guaraní aplicado: ' + await page.textContent('.nav a[href="#alertas"] span'));
+  await page.click('[data-lang="jo"]');
+  ok((await page.textContent('#rayos .section-head h2')) === 'Rayo-kuéra en vivo', 'Idioma · jopara aplicado');
+  await page.click('[data-lang="es"]');
+  ok((await page.textContent('#alertas .section-head h2')) === 'Alertas y avisos', 'Idioma · vuelta a español');
+  ok(!(await page.isHidden('#radioBtn')), 'Modo radio · botón disponible (la voz depende del teléfono)');
+  ok(/72 h|mañana|Hoy|Faltan/.test(await page.textContent('#alAuto')), 'Alertas anticipadas · mensaje detallado: ' + (await page.textContent('#alAuto .al-msg').catch(() => '')).slice(0, 140));
   await ctx.setOffline(true); await page.evaluate(() => dispatchEvent(new Event('offline')));
   ok(!(await page.isHidden('#offBar')), 'Sin conexión · barra de modo emergencia visible');
   await ctx.setOffline(false); await page.evaluate(() => dispatchEvent(new Event('online')));
@@ -268,6 +298,17 @@ async function setup(ctx, opts = {}) {
   const realKind = await page.getAttribute('#apiState', 'data-kind');
   ok(true, 'Open-Meteo REAL: estado final "' + realKind + '" · temp=' + await page.textContent('#temp') + ' · ' + (await page.textContent('#errorMsg')).slice(0, 110) + ' · statuses=' + JSON.stringify(realStatuses));
   await page.screenshot({ path: OUT + '/real-api.png' });
+  await ctx.close();
+
+  // Alarma: aparece con sirena y mensaje detallado ante un riesgo de nivel Peligro
+  ({ ctx, page } = await mk({ keepAlarm: true }));
+  await page.goto(BASE);
+  await page.waitForSelector('#alarmModal:not([hidden])', { timeout: 30000 }).catch(() => {});
+  const amVisible = !(await page.isHidden('#alarmModal'));
+  ok(amVisible && /Faltan|cualquier momento/.test(await page.textContent('#alarmModal .am-msg')), 'Alarma · ventana con mensaje: ' + (await page.textContent('#alarmModal .am-title').catch(() => '')) + ' — ' + (await page.textContent('#alarmModal .am-msg').catch(() => '')).slice(0, 120));
+  await page.screenshot({ path: OUT + '/desktop-alarma.png' });
+  for (let k = 0; k < 6 && !(await page.isHidden('#alarmModal')); k++) { await page.click('#alarmModal .am-ok'); await page.waitForTimeout(450); }
+  ok(await page.isHidden('#alarmModal') || !amVisible, 'Alarma · se cierra con "Entendido"');
   await ctx.close();
 
   // 9) Emulación iPhone 12 (WebKit no disponible: Chromium con UA/viewport de iPhone)

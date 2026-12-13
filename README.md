@@ -75,3 +75,18 @@ DMH (ríos, avisos), aviationweather.gov (METAR) y Overpass no envían CORS. Net
 - **Ajuste por altura** (`js/precision.js`): la temperatura de la estación se lleva a la altura del lugar con 0,65 °C cada 100 m.
 - **Calibración horaria** (`.github/workflows/calibracion.yml` + `scripts/calibrate.mjs`): cada hora GitHub Actions compara lo que pronosticó cada modelo (a +6, +12 y +24 h) con los METAR reales y calcula el error medio y el sesgo por modelo y por estación (últimos 45 días). El resultado queda en la rama `data` (`calibration.json`, un solo commit que se reemplaza) y la app lo lee desde raw.githubusercontent.com. CLIMA PY+ resta el sesgo propio de cada modelo en la estación y pondera con el error actual más el histórico. Si el archivo no existe o falla, la app funciona igual que antes.
 - **Ejecutarlo a mano:** pestaña Actions → "Calibración CLIMA PY+" → Run workflow.
+
+## v10 — Novedades
+- **Rayos en tiempo real**: imágenes GOES-19 GLM (NOAA). Retraso de ~20–25 min, precisión ~±10 km. Avisa si hay rayos a menos de 25 km.
+- **Alertas anticipadas (hasta 72 h)** con CAPE/índice de levantamiento, **sonido de alarma** y mensaje detallado. La alarma suena solo con la app abierta (en iPhone hay restricciones).
+- **Lluvia por satélite**: capa NASA GIBS IMERG en el mapa (retraso de 4–8 h).
+- **Idiomas**: español, guaraní y jopara (traducción inicial, sin revisar). **Modo radio** (lectura en voz alta, voz en español).
+- **Salud y clima** (calor, UV, condiciones para mosquitos; orientativo) y **Escuelas** (condiciones por turno; NO es una decisión oficial del MEC).
+- **Ranking público de aciertos** de modelos (necesita días para acumular datos).
+- **Widget** embebible: `/widget.html?lat=..&lon=..&name=..`.
+
+### Alertas por Telegram (con la app cerrada)
+1. Crear un bot con @BotFather y guardar el token.
+2. Crear un canal y agregar el bot como administrador.
+3. En GitHub → Settings → Secrets → Actions: `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` (ej. `@micanal`).
+4. Opcional: poner el link del canal en `TELEGRAM_URL` dentro de `js/xutil.js`.

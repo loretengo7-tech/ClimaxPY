@@ -9,6 +9,9 @@
 //     Criterios propios de CLIMA PY, publicados en pantalla. NO son umbrales oficiales.
 // Nunca se generan alertas de tornado, granizo, inundación ni sequía de forma automática.
 
+import { CRITERIA, ADVICE, evaluate, HOURLY_VARS, HORIZON_H } from "./rules.js";
+export { CRITERIA };
+
 const $ = id => document.getElementById(id);
 const DMH = "https://www.meteorologia.gov.py/wp-json/wp/v2/";
 const LS_HIST = "climapy:alert-history";
@@ -35,68 +38,7 @@ async function getJSON(url, signal, timeout = 12000) {
   } finally { clearTimeout(t); if (signal) signal.removeEventListener("abort", onAbort); }
 }
 
-// ---------- criterios automatizados (publicados en la interfaz) ----------
-// Cada regla: tipo, nivel (1 = precaución, 2 = peligro), condición sobre las próximas 48 h.
-export const CRITERIA = [
-  { id: "storm", name: "Tormentas", test: "El modelo pronostica código de tormenta (WMO 95–99) en alguna hora." },
-  { id: "rain", name: "Lluvia intensa", test: "Nivel 1: ≥ 20 mm en una hora o ≥ 50 mm en 24 h. Nivel 2: ≥ 40 mm/h o ≥ 80 mm/24 h." },
-  { id: "wind", name: "Vientos fuertes", test: "Nivel 1: ráfagas ≥ 60 km/h. Nivel 2: ráfagas ≥ 90 km/h." },
-  { id: "heat", name: "Calor extremo", test: "Nivel 1: máxima ≥ 39 °C o sensación ≥ 42 °C. Nivel 2: máxima ≥ 42 °C." },
-  { id: "cold", name: "Frío / heladas", test: "Nivel 1: mínima ≤ 3 °C. Nivel 2: mínima ≤ 0 °C (posible helada)." }
-];
-
-const ADVICE = {
-  storm: ["Evitá espacios abiertos, árboles aislados y estructuras metálicas.", "Desconectá artefactos eléctricos sensibles.", "Asegurá objetos sueltos en patios y balcones."],
-  rain: ["No cruces calles ni arroyos inundados, ni a pie ni en vehículo.", "Mantené limpias canaletas y desagües.", "Alejate de cauces de arroyos durante y después de la lluvia."],
-  wind: ["Alejate de árboles, carteles y cables eléctricos.", "Asegurá techos livianos y objetos que puedan volar.", "Manejá con precaución, especialmente en rutas abiertas."],
-  heat: ["Tomá agua con frecuencia aunque no tengas sed.", "Evitá el sol entre las 10 y las 17 h.", "Prestá atención a niños, personas mayores y mascotas."],
-  cold: ["Abrigate en capas y protegé a personas mayores y niños.", "No uses braseros ni estufas a combustión en ambientes cerrados.", "Protegé cultivos y animales si se prevé helada."]
-};
-
-function evaluate(d) {
-  const h = d.hourly, now = Date.now() / 1000, end = now + 48 * 3600, out = [];
-  const idx = [];
-  for (let i = 0; i < h.time.length; i++) if (h.time[i] >= now - 3600 && h.time[i] <= end) idx.push(i);
-  if (!idx.length) return out;
-  const push = (id, level, title, detail, from, to) => out.push({ id, level, title, detail, from: from * 1000, to: to * 1000 });
-  const span = arr => [Math.min(...arr.map(i => h.time[i])), Math.max(...arr.map(i => h.time[i])) + 3600];
-  const num = v => typeof v === "number" && isFinite(v);
-
-  const storm = idx.filter(i => h.weather_code[i] >= 95);
-  if (storm.length) { const [a, b] = span(storm); push("storm", 1, "Posibles tormentas", `${storm.length} h con tormenta pronosticada por el modelo.`, a, b); }
-
-  const rainH = idx.filter(i => num(h.precipitation[i]) && h.precipitation[i] >= 20);
-  let best24 = 0, at24 = idx[0];
-  for (const i of idx) { let s = 0; for (let k = i; k < i + 24 && k < h.time.length; k++) s += h.precipitation[k] || 0; if (s > best24) { best24 = s; at24 = i; } }
-  const maxH = Math.max(0, ...idx.map(i => h.precipitation[i] || 0));
-  if (rainH.length || best24 >= 50) {
-    const lvl = maxH >= 40 || best24 >= 80 ? 2 : 1;
-    const [a, b] = rainH.length ? span(rainH) : [h.time[at24], h.time[at24] + 86400];
-    push("rain", lvl, lvl === 2 ? "Lluvia muy intensa" : "Lluvia intensa", `Máximo horario ${maxH.toFixed(1)} mm · acumulado 24 h hasta ${best24.toFixed(0)} mm.`, a, b);
-  }
-
-  const gust = idx.filter(i => num(h.wind_gusts_10m[i]) && h.wind_gusts_10m[i] >= 60);
-  if (gust.length) {
-    const mx = Math.max(...gust.map(i => h.wind_gusts_10m[i]));
-    const [a, b] = span(gust);
-    push("wind", mx >= 90 ? 2 : 1, mx >= 90 ? "Ráfagas muy fuertes" : "Ráfagas fuertes", `Ráfagas de hasta ${Math.round(mx)} km/h.`, a, b);
-  }
-
-  const tmax = Math.max(...idx.map(i => h.temperature_2m[i]).filter(num));
-  const app = Math.max(...idx.map(i => h.apparent_temperature[i]).filter(num));
-  if (tmax >= 39 || app >= 42) {
-    const hot = idx.filter(i => h.temperature_2m[i] >= 37);
-    const [a, b] = span(hot.length ? hot : idx);
-    push("heat", tmax >= 42 ? 2 : 1, tmax >= 42 ? "Calor extremo" : "Calor intenso", `Máxima prevista ${Math.round(tmax)} °C · sensación hasta ${Math.round(app)} °C.`, a, b);
-  }
-  const tmin = Math.min(...idx.map(i => h.temperature_2m[i]).filter(num));
-  if (tmin <= 3) {
-    const cold = idx.filter(i => h.temperature_2m[i] <= 5);
-    const [a, b] = span(cold.length ? cold : idx);
-    push("cold", tmin <= 0 ? 2 : 1, tmin <= 0 ? "Posible helada" : "Frío intenso", `Mínima prevista ${Math.round(tmin)} °C.`, a, b);
-  }
-  return out.sort((x, y) => y.level - x.level);
-}
+// ---------- criterios automatizados: js/rules.js (compartidos con el bot de Telegram) ----------
 
 // ---------- carga ----------
 async function loadAuto(place) {
@@ -106,16 +48,16 @@ async function loadAuto(place) {
   setAutoState("loading", "Analizando pronóstico…");
   const url = "https://api.open-meteo.com/v1/forecast?" + new URLSearchParams({
     latitude: place.lat.toFixed(4), longitude: place.lon.toFixed(4),
-    hourly: "temperature_2m,apparent_temperature,precipitation,weather_code,wind_gusts_10m",
-    forecast_days: "3", timezone: "auto", timeformat: "unixtime"
+    hourly: HOURLY_VARS,
+    forecast_days: "4", timezone: "auto", timeformat: "unixtime"
   });
   try {
     const d = await getJSON(url, A.ctrl.signal, 15000);
     if (my !== A.req) return;
     if (!d.hourly || !Array.isArray(d.hourly.time)) throw new Error("Respuesta incompleta");
-    A.auto = evaluate(d);
+    A.auto = evaluate(d, Date.now() / 1000, place.name);
     A.autoAt = Date.now();
-    document.dispatchEvent(new CustomEvent("climapy:alerts", { detail: A.auto.filter(a => a.level >= 2).map(a => ({ key: "auto:" + place.name + a.id + Math.round(a.from / 36e5), title: "CLIMA PY · " + a.title, body: `${place.name}: ${a.detail} (estimación automática, no oficial)` })) }));
+    document.dispatchEvent(new CustomEvent("climapy:alerts", { detail: A.auto.filter(a => a.level >= 2).map(a => ({ key: "auto:" + place.name + a.id + Math.round(a.from / 36e5), title: "CLIMA PY · " + a.title, body: a.message + " (estimación automática, no oficial)", level: a.level, message: a.message })) }));
     renderAuto();
     record(A.auto.map(a => ({ kind: "auto", place: place.name, title: a.title, level: a.level, at: Date.now(), from: a.from })));
   } catch (e) {
@@ -182,17 +124,18 @@ function renderAuto() {
     <details class="al-card ${LEVEL[a.level][1]}">
       <summary>
         <span class="al-ico al-${a.id}" aria-hidden="true"></span>
-        <span class="al-main"><b>${esc(a.title)}</b><small>${esc(A.place.name)} · ${fmtH(a.from)} → ${fmtH(a.to)}</small></span>
+        <span class="al-main"><b>${esc(a.title)}</b><small>${esc(A.place.name)} · ${fmtH(a.from)} → ${fmtH(a.to)}${a.hoursAway >= 2 ? ` · en ~${a.hoursAway} h` : " · ahora o muy pronto"}</small></span>
         <span class="al-lvl">${LEVEL[a.level][0]}</span>
       </summary>
       <div class="al-body">
+        <p class="al-msg">${esc(a.message)}</p>
         <p>${esc(a.detail)}</p>
         <p class="al-type">Tipo: <b>Riesgo estimado por modelos</b> · Fuente: Open-Meteo · Emitido ${fmtDT(A.autoAt)}. No es una alerta oficial.</p>
         <ul>${ADVICE[a.id].map(x => `<li>${esc(x)}</li>`).join("")}</ul>
-        <button class="al-share" data-share="${esc(a.title + " en " + A.place.name + " (" + fmtH(a.from) + "). Estimación automática de CLIMA PY, no oficial. Consultá la DMH: meteorologia.gov.py")}">Compartir</button>
+        <button class="al-share" data-share="${esc("⚠️ " + a.message + " Estimación automática de CLIMA PY, no oficial. Consultá la DMH: meteorologia.gov.py")}">Compartir</button>
       </div>
     </details>`).join("")
-    : `<div class="al-empty ok">Ningún criterio automático se cumple en las próximas 48 h para <b>${esc(A.place.name)}</b>. Esto no descarta fenómenos locales: seguí siempre los avisos oficiales.</div>`;
+    : `<div class="al-empty ok">Ningún criterio automático se cumple en las próximas ${HORIZON_H} h para <b>${esc(A.place.name)}</b>. Esto no descarta fenómenos locales: seguí siempre los avisos oficiales.</div>`;
   updateBanner();
 }
 
@@ -203,7 +146,7 @@ function renderOfficial(cached, stale) {
   const recentSpecial = special.filter(i => now - i.date < 48 * 3600e3);
   const rivers = items.find(i => /altura de r[ií]os/i.test(i.title));
   A.officialActive = (o.aviso && o.aviso.active ? [{ title: "Aviso meteorológico vigente: " + o.aviso.text.slice(0, 90), date: o.at }] : []).concat(recentSpecial);
-  document.dispatchEvent(new CustomEvent("climapy:alerts", { detail: A.officialActive.map(i => ({ key: "off:" + i.title + i.date, title: "⚠️ DMH · oficial", body: i.title })) }));
+  document.dispatchEvent(new CustomEvent("climapy:alerts", { detail: A.officialActive.map(i => ({ key: "off:" + i.title + i.date, title: "⚠️ DMH · oficial", body: i.title, level: 3, message: "Aviso oficial de la Dirección de Meteorología: " + i.title })) }));
   const t = o.today && o.today[0] && o.today[0].acf;
   const sig = (o.sig || []).filter(s => now - Date.parse(s.date + "-03:00") < 6 * 3600e3);
 

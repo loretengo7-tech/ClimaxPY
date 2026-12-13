@@ -2,7 +2,7 @@
 # Corre gratis en GitHub Actions. Guarda observaciones vs. pronósticos en la rama "data"
 # (no en main, para no disparar un deploy de Netlify cada hora). La app lee
 # https://raw.githubusercontent.com/<usuario>/<repo>/data/calibration.json
-name: Calibración CLIMA PY+
+name: Calibración CLIMA PY+ y alertas Telegram
 
 on:
   schedule:
@@ -36,10 +36,16 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Calibrar
         run: node scripts/calibrate.mjs datos
+
+      - name: Alertas por Telegram (solo si están configurados los secretos)
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: node scripts/telegram.mjs datos || echo "Telegram falló; la calibración se guarda igual."
 
       - name: Guardar resultados
         run: |

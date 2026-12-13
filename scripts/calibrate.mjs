@@ -115,13 +115,16 @@ async function main() {
   pairs = pairs.filter(p => NOW - p[1] < KEEP_DAYS * 86400);
   const agg = () => ({ n: 0, se: 0, ae: 0 });
   const models = {}, st = {}, lead = {};
-  for (const [sid, , L, o, m] of pairs) {
+  for (const [sid, , L, o, m0] of pairs) {
+    // "promedio" = media simple de los modelos disponibles: la referencia que CLIMA PY+ tiene que superar.
+    const vals = Object.values(m0).filter(num);
+    const m = vals.length >= 3 ? { ...m0, promedio: vals.reduce((x, y) => x + y, 0) / vals.length } : m0;
     for (const [id, v] of Object.entries(m)) {
       const e = v - o;
-      for (const a of [models[id] ||= agg(), ((st[sid] ||= {})[id] ||= agg()), ((lead[id] ||= {})[L] ||= agg())]) { a.n++; a.se += e; a.ae += Math.abs(e); }
+      for (const a of [models[id] ||= agg(), ((st[sid] ||= {})[id] ||= agg()), ((lead[id] ||= {})[L] ||= agg())]) { a.n++; a.se += e; a.ae += Math.abs(e); if (Math.abs(e) <= 2) a.ok2 = (a.ok2 || 0) + 1; }
     }
   }
-  const fin = a => ({ n: a.n, bias: r1(a.se / a.n), mae: Math.round(a.ae / a.n * 100) / 100 });
+  const fin = a => ({ n: a.n, bias: r1(a.se / a.n), mae: Math.round(a.ae / a.n * 100) / 100, hit2: Math.round(100 * (a.ok2 || 0) / a.n) });
   const out = {
     updated: new Date(NOW * 1000).toISOString(), days: KEEP_DAYS, pairs: pairs.length,
     method: "Error = pronóstico del modelo − temperatura METAR observada, a +6/+12/+24 h. Ventana móvil de " + KEEP_DAYS + " días.",

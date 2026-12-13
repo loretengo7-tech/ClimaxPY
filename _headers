@@ -1,21 +1,28 @@
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  X-Frame-Options: DENY
   Permissions-Policy: camera=(), microphone=(), geolocation=(self)
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://tile.openstreetmap.org https://server.arcgisonline.com https://tilecache.rainviewer.com https://cdn.star.nesdis.noaa.gov https://gibs.earthdata.nasa.gov; connect-src 'self' https://raw.githubusercontent.com https://www.meteorologia.gov.py https://flood-api.open-meteo.com https://ensemble-api.open-meteo.com https://air-quality-api.open-meteo.com https://overpass-api.de https://overpass.private.coffee https://eonet.gsfc.nasa.gov https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.rainviewer.com https://unpkg.com https://cdn.star.nesdis.noaa.gov https://gibs.earthdata.nasa.gov; worker-src 'self' blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://tile.openstreetmap.org https://server.arcgisonline.com https://tilecache.rainviewer.com https://cdn.star.nesdis.noaa.gov https://gibs.earthdata.nasa.gov; connect-src 'self' https://raw.githubusercontent.com https://www.meteorologia.gov.py https://flood-api.open-meteo.com https://ensemble-api.open-meteo.com https://air-quality-api.open-meteo.com https://overpass-api.de https://overpass.private.coffee https://eonet.gsfc.nasa.gov https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.rainviewer.com https://unpkg.com https://cdn.star.nesdis.noaa.gov https://gibs.earthdata.nasa.gov; worker-src 'self' blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'
 
 /sw.js
   Cache-Control: no-cache
 
 /index.html
   Cache-Control: no-cache
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'
 
 /
   Cache-Control: no-cache
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'
 
 /js/*
   Cache-Control: public, max-age=0, must-revalidate
 
 /css/*
   Cache-Control: public, max-age=0, must-revalidate
+
+# El widget se puede insertar en cualquier sitio (diarios, radios, municipios).
+/widget.html
+  Cache-Control: public, max-age=300

@@ -116,7 +116,7 @@ export function blend(models, obs, cal) {
 // ---------- Calibración histórica ----------
 // La genera cada hora el GitHub Action del repositorio (scripts/calibrate.mjs) en la rama "data".
 // Si no existe todavía o falla, CLIMA PY+ funciona igual que antes (solo con la observación actual).
-const CAL_URL = "https://raw.githubusercontent.com/loretengo7-tech/climaxpy/data/calibration.json";
+import { CAL_URL } from "./xutil.js";
 let CAL = null;
 async function loadCal(stationId) {
   try {

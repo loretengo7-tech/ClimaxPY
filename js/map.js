@@ -16,6 +16,7 @@ export function initMap(cities, onPick) {
   $("allMap").addEventListener("click", () => view("all"));
   $("metroMap").addEventListener("click", () => view("metro"));
   $("radarToggle").addEventListener("click", toggleRadar);
+  const im = $("imergToggle"); if (im) im.addEventListener("click", toggleImerg);
   $("baseToggle").addEventListener("click", () => {
     if (!M.map) return;
     M.map.removeLayer(M.bases[M.base]);
@@ -116,4 +117,18 @@ async function toggleRadar() {
     btn.classList.remove("active");
     $("radarNote").textContent = "Radar no disponible ahora.";
   }
+}
+
+// Lluvia estimada por satélite: NASA GPM IMERG (30 min), servida por NASA GIBS.
+// Cubre todo Paraguay, también el Chaco donde no hay radar. Se publica con unas 4–8 h de demora:
+// sirve para saber dónde llovió, no para lo que está pasando en este minuto.
+function toggleImerg() {
+  const btn = $("imergToggle");
+  if (!M.map) return;
+  if (M.imerg) { M.map.removeLayer(M.imerg); M.imerg = null; btn.classList.remove("active"); $("radarNote").textContent = ""; return; }
+  btn.classList.add("active");
+  M.imerg = window.L.tileLayer("https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/IMERG_Precipitation_Rate_30min/default/default/GoogleMapsCompatible_Level6/{z}/{y}/{x}.png",
+    { opacity: 0.8, maxNativeZoom: 6, maxZoom: 18, attribution: 'NASA GPM IMERG · <a href="https://earthdata.nasa.gov/gibs">GIBS</a>' }).addTo(M.map);
+  M.imerg.on("tileerror", () => { $("radarNote").textContent = "NASA no entregó la imagen de lluvia por satélite ahora."; });
+  $("radarNote").textContent = "Lluvia estimada por satélite (NASA IMERG) · última imagen disponible, con unas 4–8 h de demora · cubre todo el país, también donde no hay radar";
 }

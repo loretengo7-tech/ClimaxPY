@@ -1,0 +1,15 @@
+*{box-sizing:border-box;margin:0}
+html,body{background:transparent;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.w{display:flex;flex-direction:column;gap:8px;padding:14px 16px;border-radius:18px;background:linear-gradient(150deg,#0b2236,#071423);color:#f2f8fc;text-decoration:none;min-height:100vh;border:1px solid rgba(170,215,245,.18)}
+body.light .w{background:linear-gradient(150deg,#f4f9fd,#e3eef7);color:#0b2236;border-color:#c9dbe9}
+.w-top{display:flex;justify-content:space-between;align-items:baseline;font-size:14px}.w-top span{font-size:11px;opacity:.7}
+.w-main{display:flex;align-items:center;gap:12px}
+.w-temp{font-size:46px;font-weight:300;letter-spacing:-.04em;line-height:1}
+.w-desc{display:flex;flex-direction:column;font-size:14px;font-weight:600}.w-desc small{font-weight:400;opacity:.7;font-size:12px}
+.w-days{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.w-days div{display:flex;flex-direction:column;align-items:center;padding:6px 4px;border-radius:10px;background:rgba(255,255,255,.06);font-size:12px;text-transform:capitalize}
+body.light .w-days div{background:rgba(11,34,54,.06)}
+.w-days b{font-size:14px}.w-days small{opacity:.75;font-size:11px}
+.w-alert{padding:7px 10px;border-radius:10px;background:#5a1a22;color:#ffd4d6;font-size:12.5px;font-weight:700}
+.w-alert.l1{background:#5a4210;color:#ffe9b8}
+.w-foot{font-size:10.5px;opacity:.6;margin-top:auto}

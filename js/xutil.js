@@ -42,3 +42,6 @@ export function onPlace(fn) {
   try { const p = JSON.parse(localStorage.getItem("climapy:place") || "null"); if (p && num(p.lat)) fn(p); } catch (_) {}
 }
 export function setState(id, kind, text) { const el = $(id); if (el) { el.dataset.kind = kind; el.textContent = text; } }
+export const CAL_URL = "https://raw.githubusercontent.com/loretengo7-tech/climaxpy/data/calibration.json";
+// Link público del canal de Telegram de alertas (completar cuando se cree el canal; vacío = botón oculto).
+export const TELEGRAM_URL = "";

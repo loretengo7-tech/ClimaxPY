@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="/css/app.css?v=4">
 <link rel="stylesheet" href="/css/alerts.css?v=1">
 <link rel="stylesheet" href="/css/platform.css?v=3">
-<link rel="stylesheet" href="/css/extras.css?v=1">
+<link rel="stylesheet" href="/css/extras.css?v=4">
 </head>
 <body data-sky="clear" class="is-loading">
 <canvas id="skyfx" aria-hidden="true"></canvas>
@@ -33,14 +33,19 @@
       <a href="#top" class="active"><svg viewBox="0 0 24 24"><path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3z"/></svg><span>Ahora</span></a>
       <a href="#alertas" class="nav-alert"><svg viewBox="0 0 24 24"><path d="M12 2L1 21h22zm1 15h-2v2h2zm0-7h-2v5h2z"/></svg><span>Alertas</span><em id="navAlertBadge" hidden>0</em></a>
       <a href="#precision"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 4a6 6 0 1 1 0 12 6 6 0 0 1 0-12zm0 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg><span>CLIMA PY+</span></a>
+      <a href="#rayos"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg><span>Rayos</span></a>
       <a href="#probabilidad"><svg viewBox="0 0 24 24"><path d="M12 2s7 8 7 13a7 7 0 0 1-14 0c0-5 7-13 7-13z"/></svg><span>Lluvia %</span></a>
       <a href="#aire"><svg viewBox="0 0 24 24"><path d="M3 8h11a3 3 0 1 0-3-3h2a1 1 0 1 1 1 1H3zm0 4h15a3 3 0 1 1-3 3h2a1 1 0 1 0 1-1H3zm0 4h7v2H3z"/></svg><span>Aire</span></a>
+      <a href="#salud"><svg viewBox="0 0 24 24"><path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11z"/></svg><span>Salud</span></a>
+      <a href="#escuelas"><svg viewBox="0 0 24 24"><path d="M12 3L1 9l11 6 9-4.9V17h2V9zM5 13.2v4L12 21l7-3.8v-4L12 17z"/></svg><span>Escuelas</span></a>
       <a href="#campo"><svg viewBox="0 0 24 24"><path d="M12 22V10m0 0c0-4 3-7 7-7 0 4-3 7-7 7zm0 4c0-3-2-5-6-5 0 3 2 5 6 5z" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Campo</span></a>
       <a href="#emergencia"><svg viewBox="0 0 24 24"><path d="M12 2l9 4v6c0 5-4 9-9 10-5-1-9-5-9-10V6zm-1 5v4H7v2h4v4h2v-4h4v-2h-4V7z"/></svg><span>Emergencia</span></a>
       <a href="#rios"><svg viewBox="0 0 24 24"><path d="M2 15c2 0 2-1.5 4-1.5S8 15 10 15s2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 4-1.5V16c-2 0-2 1.5-4 1.5S16 16 14 16s-2 1.5-4 1.5S8 16 6 16s-2 1.5-4 1.5zm0-5c2 0 2-1.5 4-1.5S8 10 10 10s2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 4-1.5V11c-2 0-2 1.5-4 1.5S16 11 14 11s-2 1.5-4 1.5S8 11 6 11s-2 1.5-4 1.5z"/></svg><span>Ríos</span></a>
       <a href="#ayuda"><svg viewBox="0 0 24 24"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/></svg><span>Ayuda</span></a>
       <a href="#reportes"><svg viewBox="0 0 24 24"><path d="M4 2h2v20H4zm3 1h12l-3 4.5L19 12H7z"/></svg><span>Reportes</span></a>
       <a href="#envivo"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M5.6 5.6l1.4 1.4a7 7 0 0 0 0 10l-1.4 1.4a9 9 0 0 1 0-12.8zm12.8 0a9 9 0 0 1 0 12.8L17 17a7 7 0 0 0 0-10z"/></svg><span>En vivo</span></a>
+      <a href="#ranking"><svg viewBox="0 0 24 24"><path d="M7 21V10h4v11zm6 0V3h4v18zM1 21v-6h4v6zm18 0v-9h4v9z"/></svg><span>Ranking</span></a>
+      <a href="#widget"><svg viewBox="0 0 24 24"><path d="M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z"/></svg><span>Widget</span></a>
       <a href="#espacio"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.9 9h-3a15 15 0 0 0-1.3-5.6A8 8 0 0 1 18.9 11zM12 4c.9 1.2 1.8 3.7 2 7h-4c.2-3.3 1.1-5.8 2-7zM9.4 5.4A15 15 0 0 0 8.1 11h-3a8 8 0 0 1 4.3-5.6zM5.1 13h3a15 15 0 0 0 1.3 5.6A8 8 0 0 1 5.1 13zM12 20c-.9-1.2-1.8-3.7-2-7h4c-.2 3.3-1.1 5.8-2 7zm2.6-1.4a15 15 0 0 0 1.3-5.6h3a8 8 0 0 1-4.3 5.6z"/></svg><span>Espacio</span></a>
       <a href="#mapa"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg><span>Mapa</span></a>
       <a href="#modelos"><svg viewBox="0 0 24 24"><path d="M3 20h18v2H3zM5 10h3v8H5zm5.5-6h3v14h-3zM16 13h3v5h-3z"/></svg><span>Modelos</span></a>
@@ -102,6 +107,8 @@
           <div class="suggest" id="suggest" hidden></div>
         </div>
         <div class="quick" id="quick"></div>
+        <div class="lr-bar"><button class="chip" id="radioBtn" aria-pressed="false">🔊 Escuchar</button><span class="lang-sel" role="group" aria-label="Idioma"><button class="chip" data-lang="es">Español</button><button class="chip" data-lang="gn">Guaraní</button><button class="chip" data-lang="jo">Jopara</button></span></div>
+        <small class="lang-note" id="langNote" hidden></small>
       </div>
       <div class="card side-card mini-row reveal">
         <div class="mini">
@@ -134,11 +141,12 @@
       <div class="card panel">
         <div class="al-head"><div><span class="al-tag auto">AUTOMÁTICO</span><b>Riesgo estimado · <span id="alPlace">tu localidad</span></b></div><span class="al-state" id="alAutoState" data-kind="loading">Analizando…</span></div>
         <div id="alAuto"><div class="sk-rows"><i></i><i></i></div></div>
-        <details class="al-criteria"><summary>¿Cómo se calcula?</summary><p>Con el pronóstico horario de modelos (Open-Meteo) para las próximas 48 h. Son criterios orientativos propios de CLIMA PY, <b>no umbrales oficiales</b>:</p><ul id="alCriteria"></ul></details>
+        <details class="al-criteria"><summary>¿Cómo se calcula?</summary><p>Con el pronóstico horario de modelos (Open-Meteo) para las próximas 72 h (para avisar con tiempo), incluida la inestabilidad de la atmósfera (CAPE e índice LI). Son criterios orientativos propios de CLIMA PY, <b>no umbrales oficiales</b>:</p><ul id="alCriteria"></ul></details>
       </div>
     </div>
     <div class="al-foot">
       <div class="card panel al-emerg"><b>Emergencias</b><a href="tel:911">📞 911 · Sistema de emergencias</a><a href="tel:132">🚒 132 · Bomberos Voluntarios</a><small>CLIMA PY complementa a los organismos oficiales; no los reemplaza.</small></div>
+      <div class="card panel al-alarm"><b>🚨 Alarma anticipada</b><p class="muted small">Cuando estimamos un peligro (hasta 72 h antes) o la DMH publica un aviso, suena una sirena y aparece el mensaje con lo que se viene. Suena con la app abierta. Para recibirlo con la app cerrada, unite al canal de Telegram.</p><div class="em-btns"><button class="btn-primary" id="alarmToggle">🔔 Alarma sonora</button><button class="btn-primary em-ghost" id="alarmTest">Probar alarma</button><a class="btn-primary em-ghost" id="tgLink" href="#" target="_blank" rel="noopener noreferrer" hidden>Canal de Telegram</a></div></div>
       <details class="card panel al-hist"><summary>Historial de alertas <small>(en este dispositivo, 30 días)</small></summary><ul id="alHistory"></ul></details>
     </div>
   </section>
@@ -154,6 +162,16 @@
       <div id="ppVerif" class="pp-verif"></div>
       <div class="pp-stations"><small>Estaciones con observación reciente (METAR · NOAA AWC):</small><div id="ppStations"></div></div>
       <details class="al-criteria"><summary>¿Cómo funciona?</summary><p>1) Leemos las observaciones reales de los aeropuertos de Paraguay y de países vecinos. 2) Medimos cuánto se equivocó cada modelo (ECMWF, GFS, ICON, el modelo de inteligencia artificial AIFS y GEM de Canadá) en la última hora. 3) El modelo que acierta más pesa más. 4) Corregimos el sesgo, que se va desvaneciendo en unas 6 horas. 5) Verificamos: guardamos el pronóstico y, cuando llega la medición real, calculamos el error de CLIMA PY+ y de cada modelo. Es una técnica estándar de posprocesamiento; no es un pronóstico oficial.</p></details>
+    </div>
+  </section>
+
+  <section id="rayos" class="section reveal">
+    <div class="section-head"><div><h2>Rayos en tiempo real</h2><p>Detectados por el satélite GOES-19 (NOAA) cerca de <span id="rxPlace">tu zona</span> · cada 5 minutos, con unos 20–25 min de demora</p></div><span class="al-state" id="rxState" data-kind="wait">Se carga al llegar</span></div>
+    <div class="rx-grid">
+      <div class="card panel"><div id="rxInfo"><div class="pp-wait"><span class="spinner"></span> Esperando…</div></div>
+        <label class="rx-zoom"><input type="checkbox" id="rxZoom" checked> Acercar a mi zona</label>
+        <small class="ag-note">Colores verde → amarillo → rojo → magenta: cantidad de rayos detectados (sensor GLM). La distancia se calcula ubicando tu localidad en la imagen del satélite (precisión ±10 km). Un rayo puede caer a más de 15 km de la tormenta.</small></div>
+      <div class="card panel rx-view"><canvas id="rxCanvas" width="880" height="640" aria-label="Animación de rayos detectados por satélite"></canvas><span class="rx-time" id="rxTime"></span></div>
     </div>
   </section>
 
@@ -188,6 +206,17 @@
       <div class="card panel"><h3>Próximos días (peor hora)</h3><div class="aq-days" id="aqDays"></div></div>
     </div>
     <details class="al-criteria"><summary>Fuente y límites</summary><p>Modelo CAMS de Copernicus (Unión Europea / ECMWF) vía Open-Meteo, con resolución de unos 45 km. Incluye el humo de incendios detectados por satélite. Es una estimación de modelo, no una medición de una estación en tu barrio. Categorías: índice AQI de la EPA de EE.&nbsp;UU.</p></details>
+  </section>
+
+  <section id="salud" class="section reveal">
+    <div class="section-head"><div><h2>Salud y clima</h2><p>Calor, rayos UV y mosquito del dengue en <span id="slPlace">tu zona</span></p></div><span class="al-state" id="slState" data-kind="wait">Se carga al llegar</span></div>
+    <div id="slBox"><div class="pp-wait"><span class="spinner"></span> Esperando…</div></div>
+    <details class="al-criteria"><summary>Criterios usados</summary><p><b>Calor:</b> sensación térmica máxima con la escala del índice de calor del Servicio Meteorológico de EE.&nbsp;UU.: 27–32&nbsp;°C precaución · 32–41 precaución extrema · 41–54 peligro · ≥54 peligro extremo. <b>UV:</b> escala de la OMS. <b>Mosquito:</b> criterio orientativo de CLIMA PY (temperatura media de 7 días entre 22 y 32&nbsp;°C con ≥10&nbsp;mm de lluvia = condiciones altas), basado en que el <i>Aedes aegypti</i> se desarrolla mejor con 25–30&nbsp;°C y agua acumulada. No mide casos.</p></details>
+  </section>
+
+  <section id="escuelas" class="section reveal">
+    <div class="section-head"><div><h2>Escuelas: el tiempo para ir a clases</h2><p>Próximo día hábil en <span id="esPlace">tu zona</span>, por turno</p></div><span class="al-state" id="esState" data-kind="wait">Se carga al llegar</span></div>
+    <div id="esBox"><div class="pp-wait"><span class="spinner"></span> Esperando…</div></div>
   </section>
 
   <section id="campo" class="section reveal">
@@ -281,6 +310,25 @@
     </div>
   </section>
 
+  <section id="ranking" class="section reveal">
+    <div class="section-head"><div><h2>Ranking público de aciertos</h2><p>Qué modelo acierta más en Paraguay, comparado cada hora con la temperatura real medida</p></div><span class="al-state" id="rkState" data-kind="wait">Se carga al llegar</span></div>
+    <div class="card panel" id="rkBox"><div class="pp-wait"><span class="spinner"></span> Esperando…</div></div>
+  </section>
+
+  <section id="widget" class="section reveal">
+    <div class="section-head"><div><h2>Widget para tu web</h2><p>Gratis para diarios, radios, municipios, escuelas y comercios</p></div></div>
+    <div class="wg-grid">
+      <div class="card panel">
+        <label class="wg-f">Localidad<input id="wgName" type="text" maxlength="40"></label>
+        <label class="wg-f">Tema<select id="wgTheme"><option value="dark">Oscuro</option><option value="light">Claro</option></select></label>
+        <label class="wg-f">Código para pegar en tu página<textarea id="wgCode" rows="4" readonly></textarea></label>
+        <button class="btn-primary" id="wgCopy">Copiar código</button>
+        <small class="ag-note">Usa la localidad elegida arriba. Muestra temperatura, 3 días y el aviso automático más importante. En el celular también podés agregar CLIMA PY a la pantalla de inicio: Compartir › Agregar a inicio.</small>
+      </div>
+      <div class="card panel wg-prev"><iframe id="wgFrame" title="Vista previa del widget" loading="lazy"></iframe></div>
+    </div>
+  </section>
+
   <section id="espacio" class="section reveal">
     <div class="section-head"><div><h2>Vista espacial</h2><p>La Tierra en 3D con imágenes satelitales reales</p></div></div>
     <div class="space-grid">
@@ -327,6 +375,7 @@
       <div class="map-tools">
         <div class="seg small"><button id="allMap" class="active">Todo Paraguay</button><button id="metroMap">Gran Asunción</button></div>
         <button class="chip" id="radarToggle">Radar de lluvia</button>
+        <button class="chip" id="imergToggle">Lluvia por satélite</button>
         <button class="chip" id="baseToggle">Vista mapa</button>
         <span class="muted small" id="radarNote"></span>
       </div>
@@ -359,9 +408,13 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <noscript><div class="noscript">CLIMA PY necesita JavaScript para mostrar el pronóstico.</div></noscript>
+<div class="alarm-modal" id="alarmModal" role="alertdialog" aria-modal="true" aria-labelledby="amTitle" hidden>
+  <div class="am-box"><span class="am-kind"></span><h2 class="am-title" id="amTitle"></h2><p class="am-msg"></p><ul class="am-more" hidden></ul>
+    <div class="am-btns"><button class="btn-primary am-ok">Entendido</button><button class="btn-primary em-ghost am-say">🔊 Escuchar</button><button class="btn-primary em-ghost am-go">Ver alertas</button></div></div>
+</div>
 <script type="module" src="/js/app.js?v=7"></script>
-<script type="module" src="/js/alerts.js?v=2"></script>
-<script type="module" src="/js/precision.js?v=2"></script>
+<script type="module" src="/js/alerts.js?v=3"></script>
+<script type="module" src="/js/precision.js?v=3"></script>
 <script type="module" src="/js/rivers.js?v=1"></script>
 <script type="module" src="/js/help.js?v=2"></script>
 <script type="module" src="/js/reports.js?v=1"></script>
@@ -371,6 +424,13 @@
 <script type="module" src="/js/air.js?v=1"></script>
 <script type="module" src="/js/agro.js?v=1"></script>
 <script type="module" src="/js/emergency.js?v=2"></script>
+<script type="module" src="/js/alarm.js?v=2"></script>
+<script type="module" src="/js/lightning.js?v=1"></script>
+<script type="module" src="/js/ranking.js?v=1"></script>
+<script type="module" src="/js/life.js?v=1"></script>
+<script type="module" src="/js/i18n.js?v=1"></script>
+<script type="module" src="/js/radio.js?v=1"></script>
+<script type="module" src="/js/widgetgen.js?v=1"></script>
 <script nomodule src="/js/legacy.js"></script>
 </body>
 </html>
