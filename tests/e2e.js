@@ -1,0 +1,208 @@
+// Pruebas de navegador de CLIMA PY (Chromium + Playwright).
+// Open-Meteo forecast se simula con el formato documentado (la IP del contenedor agotó la cuota diaria).
+// Geocoding, NOAA, NASA GIBS y RainViewer se consultan en vivo.
+const { chromium, devices } = require('playwright');
+const OUT = process.argv[2] || '.';
+const BASE = 'http://localhost:8099/';
+let log = [], pass = 0, fail = 0;
+const ok = (c, m) => { (c ? pass++ : fail++); log.push((c ? 'PASS ' : 'FAIL ') + m); };
+
+function series(n, step, t0, f) { return Array.from({ length: n }, (_, i) => f(i, t0 + i * step)); }
+function fixture(lat, lon, model, days = 7) {
+  const now = Math.floor(Date.now() / 1000), day0 = Math.floor((now - 10800) / 86400) * 86400 + 10800; // medianoche PY (UTC-3)
+  const base = 30 + (lat + 25) * -0.8 + (model === 'gfs_seamless' ? 1.2 : model === 'icon_seamless' ? -0.7 : 0);
+  const T = t => +(base + 6 * Math.sin(((t - day0) / 3600 - 9) / 24 * 2 * Math.PI)).toFixed(1);
+  const hourly = { time: series(days * 24, 3600, day0, (i, t) => t) };
+  hourly.temperature_2m = hourly.time.map(T);
+  hourly.precipitation_probability = hourly.time.map((t, i) => (i % 17 > 11 ? 60 : i % 5 * 5));
+  hourly.precipitation = hourly.time.map((t, i) => (i % 17 > 11 ? 1.2 : 0));
+  hourly.weather_code = hourly.time.map((t, i) => (i % 17 > 13 ? 95 : i % 17 > 11 ? 61 : i % 3));
+  hourly.is_day = hourly.time.map(t => { const h = ((t - day0) / 3600) % 24; return h > 6 && h < 19 ? 1 : 0; });
+  const daily = { time: series(7, 86400, day0, (i, t) => t) };
+  daily.weather_code = [2, 61, 95, 3, 0, 1, 80];
+  daily.temperature_2m_max = daily.time.map((t, i) => +(base + 6 - i * 0.4).toFixed(1));
+  daily.temperature_2m_min = daily.time.map((t, i) => +(base - 6 + (i % 3)).toFixed(1));
+  daily.precipitation_sum = [0, 4.2, 18.5, 0.3, 0, 0, 6];
+  daily.precipitation_probability_max = [10, 65, 90, 25, 5, 0, 55];
+  daily.uv_index_max = [11.2, 7, 4.5, 9, 12, 11.8, 6];
+  daily.sunrise = daily.time.map(t => t + 5 * 3600 + 20 * 60);
+  daily.sunset = daily.time.map(t => t + 19 * 3600 + 5 * 60);
+  daily.wind_speed_10m_max = [18, 25, 42, 15, 12, 10, 30];
+  const ch = Math.floor(now / 900) * 900;
+  return {
+    latitude: lat, longitude: lon, generationtime_ms: 0.5, utc_offset_seconds: -10800, timezone: 'America/Asuncion', timezone_abbreviation: 'GMT-3', elevation: 100,
+    current: { time: ch, interval: 900, temperature_2m: T(ch), relative_humidity_2m: 62, apparent_temperature: T(ch) + 2, is_day: 1, precipitation: 0, weather_code: 2, cloud_cover: 40, pressure_msl: 1011.6, wind_speed_10m: 13.4, wind_direction_10m: 45, wind_gusts_10m: 29.2 },
+    hourly, daily
+  };
+}
+
+async function setup(ctx, opts = {}) {
+  const calls = [];
+  await ctx.route(/\/\/api\.open-meteo\.com/, async route => {
+    const u = new URL(route.request().url());
+    const model = u.searchParams.get('models');
+    calls.push(u.toString());
+    if (opts.forecastFail && !model) return route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":true,"reason":"Service unavailable"}' });
+    if (opts.realApi) return route.continue();
+    if (opts.failModel && model === opts.failModel) return route.fulfill({ status: 500, body: 'error' });
+    if (opts.abortAll) return route.abort('internetdisconnected');
+    const lats = u.searchParams.get('latitude').split(',').map(Number), lons = u.searchParams.get('longitude').split(',').map(Number);
+    if (opts.slowFor && Math.abs(lats[0] - opts.slowFor) < 0.01) await new Promise(r => setTimeout(r, 2500));
+    let body = lats.length > 1 ? lats.map((la, i) => fixture(la, lons[i], model)) : fixture(lats[0], lons[0], model, +(u.searchParams.get('forecast_days') || 7));
+    // Validar que solo se pidan variables documentadas
+    const known = ['temperature_2m','relative_humidity_2m','apparent_temperature','is_day','precipitation','weather_code','cloud_cover','pressure_msl','wind_speed_10m','wind_direction_10m','wind_gusts_10m','precipitation_probability','temperature_2m_max','temperature_2m_min','precipitation_sum','precipitation_probability_max','uv_index_max','sunrise','sunset','wind_speed_10m_max'];
+    for (const k of ['current','hourly','daily']) for (const v of (u.searchParams.get(k) || '').split(',').filter(Boolean)) if (!known.includes(v)) return route.fulfill({ status: 400, body: JSON.stringify({ error: true, reason: 'Unknown variable ' + v }) });
+    route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
+  });
+  return calls;
+}
+
+(async () => {
+  const browser = await chromium.launch();
+  const errors = [];
+  const mk = async (o = {}, dev) => {
+    const ctx = await browser.newContext(dev ? { ...devices[dev] } : { viewport: { width: 1360, height: 900 } });
+    const calls = o.noRoute ? [] : await setup(ctx, o);
+    const page = await ctx.newPage();
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+    return { ctx, page, calls };
+  };
+
+  // 1) Carga inicial + datos válidos (Asunción)
+  let { ctx, page, calls } = await mk();
+  await page.goto(BASE);
+  await page.waitForFunction(() => document.getElementById('apiState').dataset.kind === 'ok', null, { timeout: 15000 });
+  ok(/^\d+°$/.test(await page.textContent('#temp')), 'Asunción: temperatura actual mostrada (' + await page.textContent('#temp') + ')');
+  ok((await page.$$('#hourRow .hr')).length === 25, 'Pronóstico horario: 25 columnas (ahora + 24 h)');
+  ok((await page.$$('#days .day')).length === 7, 'Pronóstico 7 días: 7 filas');
+  ok((await page.textContent('#hourRow .hr time')) === 'Ahora', 'Primera hora etiquetada "Ahora"');
+  await page.waitForFunction(() => document.getElementById('modelState').textContent.includes('3/3'), null, { timeout: 15000 });
+  ok(true, 'Modelos ECMWF/GFS/ICON: 3/3 disponibles');
+  ok(!!(await page.$('#modelChart svg path.c-line')), 'Gráfico de comparación de modelos dibujado');
+  const fc = calls.find(c => c.includes('current='));
+  ok(fc && fc.includes('timeformat=unixtime') && fc.includes('timezone=auto'), 'URL de pronóstico con timezone=auto y timeformat=unixtime');
+  ok(['ecmwf_ifs025', 'gfs_seamless', 'icon_seamless'].every(m => calls.some(c => c.includes('models=' + m))), 'Se consultan los 3 modelos por separado');
+  await page.screenshot({ path: OUT + '/desktop-hero.png' });
+
+  // 2) Ciudades
+  for (const city of ['San Lorenzo', 'Ciudad del Este', 'Encarnación', 'Concepción', 'Vallemí']) {
+    await page.click(`.chip[data-city="${city}"]`);
+    await page.waitForFunction(c => document.getElementById('place').textContent === c && document.getElementById('apiState').dataset.kind === 'ok', city, { timeout: 15000 });
+    const last = calls.filter(c => c.includes('current=') && !c.includes('%2C-')).pop() || '';
+    ok(/^\d+°$/.test(await page.textContent('#temp')) && (await page.$$('#days .day')).length === 7, `${city}: datos cargados (${await page.textContent('#temp')})`);
+  }
+  // 3) Búsqueda real (geocoding en vivo)
+  await page.fill('#query', 'Vallemí');
+  await page.waitForSelector('.sg-item', { timeout: 15000 });
+  const sugg = await page.$$eval('.sg-item b', els => els.map(e => e.textContent));
+  ok(sugg.some(s => /Vallem/.test(s)), 'Búsqueda: sugerencias para "Vallemí": ' + sugg.join(', '));
+  await page.fill('#query', 'Hernandarias');
+  await page.waitForFunction(() => [...document.querySelectorAll('.sg-item b')].some(b => /Hernandarias/.test(b.textContent)), null, { timeout: 15000 });
+  await page.click('.sg-item');
+  await page.waitForFunction(() => document.getElementById('place').textContent === 'Hernandarias' && document.getElementById('apiState').dataset.kind === 'ok', null, { timeout: 15000 });
+  ok(true, 'Búsqueda en línea (geocoding real): Hernandarias seleccionada y cargada');
+  // scroll por las secciones para cargar globo/satélite/mapa
+  for (const id of ['horas', 'dias', 'espacio', 'mapa', 'modelos']) { await page.evaluate(i => document.getElementById(i).scrollIntoView(), id); await page.waitForTimeout(700); }
+  await page.evaluate(() => document.getElementById('espacio').scrollIntoView());
+  await page.waitForFunction(() => /imágenes reales|NOAA no/.test(document.getElementById('satStatus').textContent), null, { timeout: 60000 }).catch(() => {});
+  ok(/imágenes reales/.test(await page.textContent('#satStatus')), 'Satélite GOES-19 (NOAA en vivo): ' + await page.textContent('#satStatus'));
+  await page.waitForFunction(() => /Imagen real|no disponible|Simulación/.test(document.getElementById('globeStatus').textContent), null, { timeout: 60000 }).catch(() => {});
+  ok(/Imagen real/.test(await page.textContent('#globeStatus')), 'Globo 3D con imagen GOES-East real (NASA GIBS): ' + await page.textContent('#globeStatus'));
+  await page.waitForTimeout(2500);
+  await page.screenshot({ path: OUT + '/desktop-space.png' });
+  await page.click('[data-globe-mode="ir"]');
+  await page.waitForFunction(() => /Imagen real|no disponible/.test(document.getElementById('globeStatus').textContent), null, { timeout: 60000 }).catch(() => {});
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: OUT + '/desktop-space-ir.png' });
+  await page.evaluate(() => document.getElementById('mapa').scrollIntoView());
+  await page.waitForTimeout(1500);
+  ok(!!(await page.$('.leaflet-container')), 'Mapa Leaflet inicializado');
+  await page.screenshot({ path: OUT + '/desktop-map.png' });
+  await page.click('#radarToggle');
+  await page.waitForFunction(() => /Radar observado|no disponible/.test(document.getElementById('radarNote').textContent), null, { timeout: 20000 }).catch(() => {});
+  ok(/Radar observado/.test(await page.textContent('#radarNote')), 'Radar RainViewer (en vivo): ' + await page.textContent('#radarNote'));
+  await page.evaluate(() => document.getElementById('modelos').scrollIntoView());
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: OUT + '/desktop-models.png' });
+  await ctx.close();
+
+  // 4) Carrera: respuesta lenta de A no debe sobrescribir B
+  ({ ctx, page } = await mk({ slowFor: -27.3306 }));
+  await page.goto(BASE);
+  await page.waitForFunction(() => document.getElementById('apiState').dataset.kind === 'ok');
+  await page.click('.chip[data-city="Encarnación"]');
+  await page.waitForTimeout(200);
+  await page.click('.chip[data-city="Concepción"]');
+  await page.waitForTimeout(3500);
+  const lat = await page.textContent('#coordinates');
+  ok((await page.textContent('#place')) === 'Concepción' && lat.startsWith('-23.4'), 'Respuesta atrasada (Encarnación) no sobrescribe la localidad actual (Concepción)');
+  await ctx.close();
+
+  // 5) Falla una API secundaria (GFS 500)
+  ({ ctx, page } = await mk({ failModel: 'gfs_seamless' }));
+  await page.goto(BASE);
+  await page.waitForFunction(() => document.getElementById('modelState').textContent.includes('/3 disponibles'), null, { timeout: 30000 });
+  ok((await page.textContent('#modelState')) === '2/3 disponibles' && (await page.getAttribute('#m-gfs', 'data-state')) === 'error' && (await page.$$('#days .day')).length === 7, 'GFS falla → ECMWF e ICON siguen; pronóstico principal intacto');
+  ok(!!(await page.$('#m-gfs [data-retry-model]')), 'Botón Reintentar en el modelo caído');
+  await ctx.close();
+
+  // 6) Error de conexión total: nunca queda en "Conectando"
+  ({ ctx, page } = await mk({ abortAll: true }));
+  await page.goto(BASE);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.waitForSelector('#errorBar:not([hidden])', { timeout: 30000 });
+  ok((await page.getAttribute('#apiState', 'data-kind')) === 'error', 'Sin red: estado de error visible (' + await page.textContent('#errorMsg') + ')');
+  ok(!!(await page.$('#retry')), 'Sin red: botón Reintentar');
+  await page.screenshot({ path: OUT + '/error-state.png' });
+  await ctx.close();
+
+  // 7) Caché: con datos guardados y API caída se muestran los datos guardados
+  ({ ctx, page } = await mk({}));
+  await page.goto(BASE);
+  await page.waitForFunction(() => document.getElementById('apiState').dataset.kind === 'ok');
+  await ctx.unroute(/\/\/api\.open-meteo\.com/);
+  await ctx.route(/\/\/api\.open-meteo\.com/, r => r.fulfill({ status: 503, body: '{"error":true,"reason":"down"}' }));
+  await page.reload();
+  await page.waitForSelector('#errorBar:not([hidden])', { timeout: 30000 });
+  ok((await page.$$('#days .day')).length === 7 && /Guardado/.test(await page.textContent('#updated')), 'API caída + caché local: se muestran datos guardados marcados como "Guardado"');
+  await ctx.close();
+
+  // 8) API real de Open-Meteo (hoy responde 429 a esta IP): manejo honesto del error
+  ({ ctx, page } = await mk({ noRoute: true }));
+  const realStatuses = [];
+  page.on('response', r => { if (r.url().includes('//api.open-meteo.com')) realStatuses.push(r.status()); });
+  await page.goto(BASE);
+  await page.waitForFunction(() => ['ok', 'error'].includes(document.getElementById('apiState').dataset.kind), null, { timeout: 40000 });
+  const realKind = await page.getAttribute('#apiState', 'data-kind');
+  ok(true, 'Open-Meteo REAL: estado final "' + realKind + '" · temp=' + await page.textContent('#temp') + ' · ' + (await page.textContent('#errorMsg')).slice(0, 110) + ' · statuses=' + JSON.stringify(realStatuses));
+  await page.screenshot({ path: OUT + '/real-api.png' });
+  await ctx.close();
+
+  // 9) Emulación iPhone 12 (WebKit no disponible: Chromium con UA/viewport de iPhone)
+  ({ ctx, page } = await mk({}, 'iPhone 12'));
+  await page.goto(BASE);
+  await page.waitForFunction(() => document.getElementById('apiState').dataset.kind === 'ok');
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: OUT + '/iphone-hero.png' });
+  const ow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  ok(ow <= 0, 'iPhone 12 (emulado): sin desbordamiento horizontal (' + ow + 'px)');
+  await page.evaluate(() => document.getElementById('horas').scrollIntoView());
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: OUT + '/iphone-hours.png' });
+  await page.evaluate(() => document.getElementById('espacio').scrollIntoView());
+  await page.waitForTimeout(9000);
+  await page.screenshot({ path: OUT + '/iphone-space.png' });
+  await page.evaluate(() => document.getElementById('mapa').scrollIntoView());
+  await page.waitForTimeout(4000);
+  await page.screenshot({ path: OUT + '/iphone-map.png' });
+  await page.evaluate(() => document.getElementById('modelos').scrollIntoView());
+  await page.waitForTimeout(2000);
+  await page.screenshot({ path: OUT + '/iphone-models.png' });
+  await ctx.close();
+
+  ok(errors.filter(e => !/429|503|Failed to load resource|ERR_INTERNET|500|CLIMA PY · Open-Meteo|api.open-meteo.com.*CORS/.test(e)).length === 0, 'Sin errores JS inesperados: ' + JSON.stringify(errors.filter(e => !/429|503|Failed to load resource|ERR_INTERNET|500|CLIMA PY · Open-Meteo|api.open-meteo.com.*CORS/.test(e))).slice(0, 400));
+  await browser.close();
+  console.log(log.join('\n') + `\n\n${pass} OK · ${fail} fallas`);
+})().catch(e => { console.error(e); process.exit(1); });

@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#06121f">
+<meta name="description" content="CLIMA PY: clima y pronósticos meteorológicos para todo Paraguay. Pronóstico por hora, 7 días, modelos ECMWF, GFS e ICON y satélite GOES-19.">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CLIMA PY">
+<title>CLIMA PY — El clima de Paraguay</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
+<link rel="stylesheet" href="/css/app.css?v=4">
+</head>
+<body data-sky="clear" class="is-loading">
+<canvas id="skyfx" aria-hidden="true"></canvas>
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="logo" href="#top" aria-label="CLIMA PY inicio">
+      <span class="logo-mark"><svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><circle cx="16" cy="16" r="6" fill="currentColor"/><g stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M16 3v3M16 26v3M3 16h3M26 16h3M6.8 6.8l2.1 2.1M23.1 23.1l2.1 2.1M6.8 25.2l2.1-2.1M23.1 8.9l2.1-2.1"/></g></svg></span>
+      <span><span class="logo-name">CLIMA PY</span><span class="logo-sub">EL CLIMA DE PARAGUAY</span></span>
+    </a>
+    <nav class="nav" aria-label="Secciones">
+      <a href="#top" class="active"><svg viewBox="0 0 24 24"><path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3z"/></svg><span>Ahora</span></a>
+      <a href="#horas"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 10.4l4 2.3-1 1.7-5-2.9V6h2z"/></svg><span>Horas</span></a>
+      <a href="#dias"><svg viewBox="0 0 24 24"><path d="M7 2h2v2h6V2h2v2h3v18H4V4h3zm-1 8v10h12V10z"/></svg><span>7 días</span></a>
+      <a href="#espacio"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.9 9h-3a15 15 0 0 0-1.3-5.6A8 8 0 0 1 18.9 11zM12 4c.9 1.2 1.8 3.7 2 7h-4c.2-3.3 1.1-5.8 2-7zM9.4 5.4A15 15 0 0 0 8.1 11h-3a8 8 0 0 1 4.3-5.6zM5.1 13h3a15 15 0 0 0 1.3 5.6A8 8 0 0 1 5.1 13zM12 20c-.9-1.2-1.8-3.7-2-7h4c-.2 3.3-1.1 5.8-2 7zm2.6-1.4a15 15 0 0 0 1.3-5.6h3a8 8 0 0 1-4.3 5.6z"/></svg><span>Espacio</span></a>
+      <a href="#mapa"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg><span>Mapa</span></a>
+      <a href="#modelos"><svg viewBox="0 0 24 24"><path d="M3 20h18v2H3zM5 10h3v8H5zm5.5-6h3v14h-3zM16 13h3v5h-3z"/></svg><span>Modelos</span></a>
+    </nav>
+    <div class="top-actions">
+      <span class="live" id="live" data-kind="loading"><i></i><span id="liveText">Conectando</span></span>
+      <button class="icon-btn" id="gps" title="Mi ubicación" aria-label="Usar mi ubicación"><svg viewBox="0 0 24 24" width="20"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm9 3h-2.1A7 7 0 0 0 13 5.1V3h-2v2.1A7 7 0 0 0 5.1 11H3v2h2.1a7 7 0 0 0 5.9 5.9V21h2v-2.1a7 7 0 0 0 5.9-5.9H21zm-9 6a5 5 0 1 1 0-10 5 5 0 0 1 0 10z" fill="currentColor"/></svg></button>
+      <button class="icon-btn" id="refresh" title="Actualizar" aria-label="Actualizar datos"><svg viewBox="0 0 24 24" width="20"><path d="M17.6 6.4A8 8 0 1 0 20 12h-2a6 6 0 1 1-1.8-4.2L13 11h7V4z" fill="currentColor"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap" id="top">
+  <div class="error-bar" id="errorBar" role="alert" hidden>
+    <span id="errorMsg"></span>
+    <button class="btn-small" id="retry">Reintentar</button>
+  </div>
+
+  <section class="hero">
+    <article class="card hero-card tilt reveal" data-tilt="4">
+      <div class="shine" aria-hidden="true"></div>
+      <div class="hero-top">
+        <div>
+          <div class="eyebrow">Condiciones actuales</div>
+          <h1 class="place"><span id="place">Asunción</span> <span class="tag" id="region">Capital</span></h1>
+          <div class="subline"><span id="dateLine">—</span> · <span id="coordinates">-25.287°, -57.647°</span></div>
+        </div>
+        <span class="updated" id="updated">Esperando datos</span>
+      </div>
+      <div class="hero-main">
+        <div class="temp-wrap">
+          <div class="temp sk" id="temp">--°</div>
+          <div class="desc sk" id="description">Cargando pronóstico…</div>
+          <div class="feels sk" id="feels">Sensación --°</div>
+        </div>
+        <div class="hero-icon float3d" id="heroIcon" aria-hidden="true"></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><small>Humedad</small><b id="humidity">--%</b></div>
+        <div class="stat"><small>Viento <span id="windDir"></span></small><b><svg id="windArrow" class="warrow" viewBox="0 0 24 24" width="14"><path d="M12 2l5 9h-4v11h-2V11H7z" fill="currentColor"/></svg> <span id="wind">--</span></b></div>
+        <div class="stat"><small>Ráfagas</small><b id="gust">--</b></div>
+        <div class="stat"><small>Lluvia ahora</small><b id="rainNow">--</b></div>
+        <div class="stat"><small>Presión</small><b id="pressure">--</b></div>
+        <div class="stat"><small>Nubosidad</small><b id="clouds">--%</b></div>
+      </div>
+    </article>
+
+    <aside class="side">
+      <div class="card side-card reveal">
+        <div class="eyebrow">Encontrá tu localidad</div>
+        <div class="search-wrap">
+          <div class="search">
+            <svg viewBox="0 0 24 24" width="18" aria-hidden="true"><path d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z" fill="currentColor"/></svg>
+            <input id="query" type="search" placeholder="Ciudad, compañía o localidad…" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Buscar localidad en Paraguay">
+          </div>
+          <div class="suggest" id="suggest" hidden></div>
+        </div>
+        <div class="quick" id="quick"></div>
+      </div>
+      <div class="card side-card mini-row reveal">
+        <div class="mini">
+          <small>Índice UV</small><b id="uv">--</b><span id="uvLevel" class="muted">—</span>
+          <div class="uvbar"><i id="uvBar"></i></div>
+        </div>
+        <div class="mini">
+          <small>Sol</small>
+          <svg viewBox="0 0 120 64" class="sunarc" aria-hidden="true"><path d="M10 58a50 50 0 0 1 100 0" fill="none" stroke="rgba(247,200,121,.35)" stroke-dasharray="3 4"/><circle id="sunDot" cx="10" cy="58" r="5" fill="#ffd36e"/></svg>
+          <span class="sunt"><span>↑ <b id="sunrise">--</b></span><span>↓ <b id="sunset">--</b></span></span>
+        </div>
+      </div>
+      <div class="card side-card reveal">
+        <div class="eyebrow">Estado de las fuentes</div>
+        <div class="src"><span>Open-Meteo · pronóstico</span><b id="apiState" data-kind="loading">Conectando</b></div>
+        <div class="src"><span>ECMWF · GFS · ICON</span><b id="modelState" data-kind="loading">En espera</b></div>
+        <div class="src"><span>NOAA GOES-19 · satélite</span><b id="satStatus" data-kind="wait">En espera</b></div>
+        <div class="src"><span>DINAC / DMH (oficial)</span><b data-kind="warn">No integrado</b></div>
+      </div>
+    </aside>
+  </section>
+
+  <section id="horas" class="section reveal">
+    <div class="section-head"><div><h2>Próximas 24 horas</h2><p>Temperatura y probabilidad de lluvia · hora local de la localidad</p></div></div>
+    <div class="card panel">
+      <div class="hour-scroll" id="hourScroll">
+        <div class="hour-inner">
+          <div id="hourChart" class="sk-block"></div>
+          <div id="hourRow" class="hour-row"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="dias" class="section reveal">
+    <div class="section-head"><div><h2>Próximos 7 días</h2><p>Tocá un día para ver más detalles</p></div></div>
+    <div class="card panel days" id="days"><div class="sk-rows"><i></i><i></i><i></i><i></i></div></div>
+  </section>
+
+  <section id="espacio" class="section reveal">
+    <div class="section-head"><div><h2>Vista espacial</h2><p>La Tierra en 3D con imágenes satelitales reales</p></div></div>
+    <div class="space-grid">
+      <div class="card space-card">
+        <div class="space-stage">
+          <div id="globeViz" aria-label="Globo terráqueo 3D interactivo"></div>
+          <div class="space-top">
+            <div class="seg" role="group" aria-label="Capa del globo">
+              <button data-globe-mode="real" class="active">Satélite real</button>
+              <button data-globe-mode="ir">Infrarrojo</button>
+              <button data-globe-mode="sim">Simulación</button>
+            </div>
+            <span class="gstatus" id="globeStatus" data-kind="wait">Se carga al llegar aquí</span>
+          </div>
+          <div class="space-bottom">
+            <div class="space-caption"><b id="spacePlace">Paraguay</b> <span id="spaceCoords"></span><br><span class="src-badge obs" id="globeBadge">Observación satelital real</span></div>
+            <div class="space-ctrl"><button id="spaceFocus">Ir a mi localidad</button><button id="spaceReset">Vista global</button></div>
+          </div>
+        </div>
+        <div class="space-foot">Puntos sobre Paraguay: condiciones <b>pronosticadas</b> por Open-Meteo (rojo = tormenta, azul = lluvia). Imagen del globo: NASA GIBS / NOAA GOES-East, última disponible.</div>
+      </div>
+      <div class="card sat-card" id="satBox">
+        <div class="sat-head">
+          <div><div class="panel-title">GOES-19 · Sudamérica</div><div class="muted small">Observación real NOAA · cada 10 min</div></div>
+          <div class="seg small" role="group" aria-label="Banda satelital">
+            <button data-band="GEOCOLOR" class="active">Color</button>
+            <button data-band="Sandwich">Tormentas</button>
+            <button data-band="13">IR</button>
+          </div>
+        </div>
+        <div class="sat-view"><canvas id="satCanvas" width="900" height="540" aria-label="Animación de imágenes satelitales GOES-19"></canvas><span class="spinner big"></span></div>
+        <div class="sat-ctrl">
+          <button class="icon-btn" id="satPlay" aria-label="Reproducir"></button>
+          <input type="range" id="satRange" min="0" max="0" value="0" aria-label="Momento de la imagen">
+        </div>
+        <div class="sat-time"><span id="satTime">—</span><a href="https://www.star.nesdis.noaa.gov/GOES/sector.php?sat=G19&amp;sector=ssa" target="_blank" rel="noopener noreferrer">NOAA STAR ↗</a></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="mapa" class="section reveal">
+    <div class="section-head"><div><h2>Mapa de Paraguay</h2><p>Tocá una ciudad para ver su pronóstico</p></div></div>
+    <div class="card mapbox">
+      <div class="map-tools">
+        <div class="seg small"><button id="allMap" class="active">Todo Paraguay</button><button id="metroMap">Gran Asunción</button></div>
+        <button class="chip" id="radarToggle">Radar de lluvia</button>
+        <button class="chip" id="baseToggle">Vista mapa</button>
+        <span class="muted small" id="radarNote"></span>
+      </div>
+      <div id="map" class="map" aria-label="Mapa interactivo de Paraguay"></div>
+    </div>
+  </section>
+
+  <section id="modelos" class="section reveal">
+    <div class="section-head"><div><h2>Comparación de modelos</h2><p>Tres simulaciones numéricas independientes para tu localidad</p></div></div>
+    <div class="card panel">
+      <div class="models" id="models">
+        <div class="model tilt" id="m-ecmwf" data-state="loading" data-tilt="8"><small>ECMWF IFS</small><strong>--°</strong><em>En espera</em><i style="background:#7ce0bd"></i></div>
+        <div class="model tilt" id="m-gfs" data-state="loading" data-tilt="8"><small>NOAA GFS</small><strong>--°</strong><em>En espera</em><i style="background:#79aaff"></i></div>
+        <div class="model tilt" id="m-icon" data-state="loading" data-tilt="8"><small>DWD ICON</small><strong>--°</strong><em>En espera</em><i style="background:#f7c879"></i></div>
+      </div>
+      <div class="legend" id="modelLegend"></div>
+      <div id="modelChart" class="model-chart"></div>
+      <p class="spread" id="spread"></p>
+      <div class="notice">Salidas brutas de modelos vía Open-Meteo. No es un pronóstico oficial ni calibrado para Paraguay. Para alertas, consultá a la <a href="https://www.meteorologia.gov.py/" target="_blank" rel="noopener noreferrer">DMH / DINAC</a>.</div>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap footer">
+  <div><b class="brand">CLIMA PY</b><br><span id="footerTime">Pronóstico meteorológico para Paraguay.</span></div>
+  <div>Datos: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (CC BY 4.0) · Satélite: <a href="https://www.star.nesdis.noaa.gov/GOES/" target="_blank" rel="noopener noreferrer">NOAA</a>, <a href="https://www.earthdata.nasa.gov/gibs" target="_blank" rel="noopener noreferrer">NASA GIBS</a> · Radar: <a href="https://www.rainviewer.com/" target="_blank" rel="noopener noreferrer">RainViewer</a> · Mapa: © OpenStreetMap, CARTO<br>Proyecto independiente · No es un servicio oficial de alertas.</div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<noscript><div class="noscript">CLIMA PY necesita JavaScript para mostrar el pronóstico.</div></noscript>
+<script type="module" src="/js/app.js?v=4"></script>
+<script nomodule src="/js/legacy.js"></script>
+</body>
+</html>

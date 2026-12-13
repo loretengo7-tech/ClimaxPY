@@ -1,0 +1,3 @@
+# Sitio estático: no hay build. Netlify publica esta carpeta tal cual.
+[build]
+  publish = "."
