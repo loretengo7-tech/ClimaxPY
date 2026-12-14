@@ -26,12 +26,15 @@ function render() {
   $("daList").innerHTML = list.length ? list.map(i => `<div class="da-item" data-k="${esc(i.k)}">
     <div class="da-row"><span class="da-amt">${gs(i.amt)}</span><span class="da-st ${i.st}">${ST[i.st]}</span></div>
     <div class="muted small">${GOAL[i.goal] || esc(i.goal)} · ${new Date(i.t).toLocaleString("es-PY", { timeZone: "America/Asuncion" })}${i.name ? " · " + esc(i.name) : ""}</div>
-    <div class="da-act"><button data-a="img">🖼️ Ver comprobante</button><button class="ok" data-a="ok">✅ Llegó</button><button class="no" data-a="no">❌ No llegó</button>${i.st !== "pend" ? '<button data-a="pend">↩️ Volver a revisar</button>' : ""}</div>
+    <div class="small">Declaró: <b>${gs(i.amt)}</b> transferidos el <b>${i.fd ? esc(i.fd.split("-").reverse().join("/")) : "sin fecha"}</b></div>
+    ${i.st === "pend" ? `<label class="small da-chk"><input type="checkbox" data-c ${i.seen ? "" : "disabled"}> En la captura se ve una transferencia válida con esa fecha y ese monto${i.seen ? "" : " (abrí el comprobante primero)"}</label>` : ""}
+    <div class="da-act"><button data-a="img">🖼️ Ver comprobante</button><button class="ok" data-a="ok" ${i.st === "pend" ? "disabled" : ""}>✅ Llegó</button><button class="no" data-a="no">❌ No llegó</button>${i.st !== "pend" ? '<button data-a="pend">↩️ Volver a revisar</button>' : ""}</div>
     <div class="da-pic"></div></div>`).join("") : '<p class="muted">No hay comprobantes en esta lista.</p>';
 }
 $("daLogin").addEventListener("submit", e => { e.preventDefault(); S.key = $("daKey").value.trim(); load(); });
 $("daOut").addEventListener("click", () => { sessionStorage.removeItem("climapy:dakey"); location.reload(); });
 document.querySelector(".da-filter").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (b) { S.f = b.dataset.f; render(); } });
+$("daList").addEventListener("change", e => { const c = e.target.closest("[data-c]"); if (c) c.closest(".da-item").querySelector('[data-a="ok"]').disabled = !c.checked; });
 $("daList").addEventListener("click", async e => {
   const b = e.target.closest("[data-a]"); if (!b) return;
   const box = b.closest(".da-item"), k = box.dataset.k, a = b.dataset.a;
@@ -42,13 +45,14 @@ $("daList").addEventListener("click", async e => {
       if (!r.ok) throw new Error(j.error);
       if (!/^data:image\/jpeg;base64,/.test(j.img)) throw new Error("imagen inválida");
       const img = document.createElement("img"); img.className = "da-img"; img.alt = "Comprobante"; img.src = j.img;
-      box.querySelector(".da-pic").replaceChildren(img);
+      const it = S.items.find(i => i.k === k); if (!it.seen) { it.seen = true; render(); }
+      document.querySelector(`.da-item[data-k="${CSS.escape(k)}"] .da-pic`).replaceChildren(img);
     } else {
-      const r = await fetch(API + "/donacion/estado", { method: "POST", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify({ k, st: a }) }), j = await r.json();
+      const r = await fetch(API + "/donacion/estado", { method: "POST", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify({ k, st: a, check: a === "ok" }) }), j = await r.json();
       if (!r.ok) throw new Error(j.error);
       S.items.find(i => i.k === k).st = a; render();
     }
   } catch (err) { alert("No se pudo: " + err.message); }
-  b.disabled = false;
+  if (document.contains(b)) b.disabled = false;
 });
 if (S.key) load();

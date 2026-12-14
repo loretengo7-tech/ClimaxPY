@@ -404,6 +404,8 @@
         <label class="dn-file"><input type="file" id="dnFile" accept="image/*"><span id="dnFileLbl">📎 Elegir captura del comprobante</span></label>
         <img id="dnPrev" alt="Vista previa del comprobante" hidden>
         <input id="dnPaid" class="dn-other" inputmode="numeric" maxlength="12" placeholder="Monto que transferiste (Gs.)">
+        <label class="small muted" for="dnDate">Fecha de la transferencia (la que figura en la captura)</label>
+        <input id="dnDate" class="dn-other" type="date">
         <input id="dnName" class="dn-other" maxlength="60" placeholder="Tu nombre (opcional, para que te agradezcan)">
         <label class="dn-ok"><input type="checkbox" id="dnConsent"> <span id="dnConsentTxt"></span></label>
         <button class="btn-primary" id="dnSend" type="button">✅ Enviar comprobante</button>
@@ -543,7 +545,7 @@
 <script type="module" src="/js/animals.js?v=2"></script>
 <script type="module" src="/js/rainnow.js?v=1"></script>
 <script type="module" src="/js/ia.js?v=4"></script>
-<script type="module" src="/js/donate.js?v=5"></script>
+<script type="module" src="/js/donate.js?v=7"></script>
 <script nomodule src="/js/legacy.js"></script>
 </body>
 </html>

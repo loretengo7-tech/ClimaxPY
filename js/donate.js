@@ -1,6 +1,6 @@
 // APOYÁ CLIMA PY — donaciones voluntarias por transferencia (alias SIPAP). La app es y sigue gratis para todos:
 // donar no cambia lo que ves ni las alertas que recibís. No se procesa ningún pago dentro de la app.
-import { DONATE_ALIAS, ANIMAL_DONATE, DONATE_WA } from "./centers.js?v=3";
+import { DONATE_ALIAS, ANIMAL_DONATE, DONATE_WA } from "./centers.js?v=4";
 const $ = id => document.getElementById(id);
 const GOALS = {
   precision: { ico: "🎯", name: "Mejorar la precisión", txt: "Estaciones meteorológicas propias en zonas sin cobertura, sensores de lluvia y de rayos, para que el pronóstico de tu zona sea más exacto." },
@@ -93,6 +93,8 @@ async function proofUpload() {
   if (!P.file) { msg.textContent = "Primero elegí la captura del comprobante."; return; }
   const v = parseInt(($("dnPaid").value || "").replace(/\D/g, ""), 10);
   if (!(v >= 1000)) { msg.textContent = "Escribí el monto que transferiste (mínimo Gs. 1.000)."; return; }
+  const fd = $("dnDate").value, fdt = Date.parse(fd + "T12:00:00-03:00");
+  if (!fd || !(fdt <= Date.now() + 864e5 && fdt >= Date.now() - 30 * 864e5)) { msg.textContent = "Poné la fecha de la transferencia que figura en el comprobante (últimos 30 días)."; return; }
   if (!$("dnConsent").checked) { msg.textContent = "Para enviarlo tenés que marcar que aceptás."; return; }
   btn.disabled = true; msg.textContent = "Preparando la imagen…";
   try {
@@ -100,7 +102,7 @@ async function proofUpload() {
     msg.textContent = "Enviando…";
     const c = new AbortController(), tm = setTimeout(() => c.abort(), 30000);
     const r = await fetch(API + "/donacion", { method: "POST", headers: { "Content-Type": "application/json" }, signal: c.signal,
-      body: JSON.stringify({ goal: D.goal, amount: v, name: $("dnName").value, consent: true, img }) }).finally(() => clearTimeout(tm));
+      body: JSON.stringify({ goal: D.goal, amount: v, date: fd, name: $("dnName").value, consent: true, img }) }).finally(() => clearTimeout(tm));
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.ok) throw new Error(j.error || "No se pudo enviar ahora.");
     msg.textContent = `¡Gracias! 💙 Tu comprobante de ${gs(v)} llegó a ${t.name}. Cuando lo confirmen, se va a sumar al total de esta meta.`;

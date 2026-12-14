@@ -83,11 +83,13 @@ async function donPost(req, env, text) {
   if (!GOALS.includes(goal) || !(amt >= 1000 && amt <= 100000000)) return json(req, { error: "Revisá la meta y el monto." }, 400);
   if (b.consent !== true) return json(req, { error: "Falta aceptar el envío del comprobante." }, 400);
   if (typeof b.img !== "string" || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(b.img) || b.img.length > 700000) return json(req, { error: "La imagen no es válida." }, 400);
+  const fd = String(b.date || ""), fdt = Date.parse(fd + "T12:00:00-03:00");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fd) || !(fdt <= Date.now() + 864e5 && fdt >= Date.now() - 31 * 864e5)) return json(req, { error: "Poné la fecha de la transferencia (de los últimos 30 días)." }, 400);
   const day = new Date().toISOString().slice(0, 10), h = await ipHash(req, day + "don"), lk = "dl:" + h;
   const n = +((await env.SUBS.get(lk)) || 0); if (n >= 5) return json(req, { error: "Llegaste al máximo de 5 comprobantes por día." }, 429);
   const id = Date.now().toString(36) + "-" + crypto.randomUUID().slice(0, 8), key = `d:${goal}:${id}`;
   const name = String(b.name || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 60);
-  await env.SUBS.put(key, b.img, { expirationTtl: DON_TTL, metadata: { t: Date.now(), amt, goal, st: "pend", name } });
+  await env.SUBS.put(key, b.img, { expirationTtl: DON_TTL, metadata: { t: Date.now(), amt, goal, st: "pend", name, fd } });
   await env.SUBS.put(lk, String(n + 1), { expirationTtl: 90000 });
   return json(req, { ok: true, id });
 }
@@ -114,6 +116,7 @@ async function donState(req, env, b) {
   const a = adminGoals(req, env); if (!a) return json(req, { error: "clave incorrecta" }, 401);
   const k = String(b.k || ""), g = k.split(":")[1];
   if (!/^d:[a-z]+:[\w-]+$/.test(k) || !a.goals.includes(g) || !["ok", "no", "pend"].includes(b.st)) return json(req, { error: "no permitido" }, 403);
+  if (b.st === "ok" && b.check !== true) return json(req, { error: "Primero verificá en la captura que la fecha y el monto coinciden." }, 400);
   const r = await env.SUBS.getWithMetadata(k); if (!r.value) return json(req, { error: "no existe" }, 404);
   const left = Math.max(60, Math.round((r.metadata.t / 1000 + DON_TTL) - Date.now() / 1000));
   await env.SUBS.put(k, r.value, { expirationTtl: left, metadata: { ...r.metadata, st: b.st } });
