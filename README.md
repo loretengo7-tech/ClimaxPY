@@ -114,3 +114,10 @@ y un proxy mínimo (solo GET, solo METAR y DMH) en lugar de los rewrites de Netl
   para 16 ciudades, y envía solo lo nuevo. Cifrado RFC 8291 + VAPID, sin dependencias.
 - La clave privada VAPID es un secreto del Worker (`wrangler secret put VAPID_JWK`), nunca en el repositorio.
 - Sirena de la app: sirena antiaérea grave generada con Web Audio (sin archivos de terceros).
+
+## Calibración para Paraguay (v19)
+- Observaciones: aeropuertos (METAR) + **~50 estaciones automáticas de la DMH** (`meteorologia.gov.py/emas/data.json`).
+- Calibración por modelo, estación y **franja horaria** (madrugada/mañana/tarde/noche); CLIMA PY+ aplica ese sesgo y
+  pondera los modelos por su error histórico. Muestra "en esta zona solemos errar ±X °C" cuando hay historia suficiente.
+- Verificación de alertas: tormenta = rayos del satélite GOES-19 (GLM) a ≤ 20 km o TS en METAR; lluvia = METAR o EMAs DMH.
+- Respaldo del horario: el Worker `climapy-push` lanza la calibración cada hora si tiene el secreto `GH_TOKEN`.

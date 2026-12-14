@@ -111,7 +111,21 @@ async function check(env) {
   return { sent: n, events: out.length, subs: subs.length };
 }
 
+// Respaldo del horario de GitHub (que a veces no se activa): una vez por hora lanza la calibración.
+// Solo si existe el secreto GH_TOKEN (clave de GitHub con permiso únicamente de "Actions" sobre ClimaxPY).
+async function kickCalibration(env) {
+  const r = await fetch("https://api.github.com/repos/loretengo7-tech/ClimaxPY/actions/workflows/calibracion.yml/dispatches", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + env.GH_TOKEN, Accept: "application/vnd.github+json", "User-Agent": "CLIMA-PY-worker", "X-GitHub-Api-Version": "2022-11-28" },
+    body: JSON.stringify({ ref: "claude/clima-py-v9" })
+  });
+  console.log("calibración GitHub:", r.status);
+}
+
 export default {
   fetch: (req, env) => handle(req, env).catch(e => json(req, { error: "error interno" }, 500)),
-  scheduled: (ev, env, ctx) => ctx.waitUntil(check(env).then(r => console.log(JSON.stringify(r))))
+  scheduled: (ev, env, ctx) => {
+    ctx.waitUntil(check(env).then(r => console.log(JSON.stringify(r))));
+    if (env.GH_TOKEN && new Date(ev.scheduledTime).getUTCMinutes() === 20) ctx.waitUntil(kickCalibration(env).catch(e => console.log("GitHub:", e.message)));
+  }
 };

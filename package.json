@@ -1,0 +1,7 @@
+{
+  "name": "clima-py",
+  "private": true,
+  "description": "Scripts de GitHub Actions (calibración y verificación). El sitio no necesita compilación.",
+  "type": "module",
+  "dependencies": { "jpeg-js": "0.4.4" }
+}

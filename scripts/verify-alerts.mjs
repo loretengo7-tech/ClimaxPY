@@ -9,6 +9,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { evaluate, HOURLY_VARS } from "../js/rules.js";
+import { fetchEmas } from "./emas.mjs";
+import { lightningNear } from "./glm.mjs";
 
 const DIR = process.argv[2] || "datos";
 const DAYS = 30, H = 3600e3;
@@ -42,6 +44,25 @@ async function main() {
       o[hk] = { ts: prev.ts || +/TS/.test(wx), ra: prev.ra || +/(RA|SH|DZ)/.test(wx) };
     }
   } catch (e) { console.log("METAR no respondió:", e.message); }
+  const mark = (st, hk, f) => { const o = (log.obs[st] = log.obs[st] || {}); o[hk] = { ts: 0, ra: 0, ...(o[hk] || {}), [f]: 1 }; };
+  const blank = (st, hk) => { const o = (log.obs[st] = log.obs[st] || {}); if (!o[hk]) o[hk] = { ts: 0, ra: 0 }; };
+  // Rayos por satélite (GLM) a ≤ 20 km: cuentan como tormenta observada, aunque el aeropuerto no la reporte.
+  try {
+    const g = await lightningNear(STATIONS.map(s => ({ id: s[0], lat: s[2], lon: s[3] })), { now });
+    if (g.frames >= 6) for (let m = 90; m >= 20; m -= 60) { const hk = new Date(now - m * 60e3).toISOString().slice(0, 13); STATIONS.forEach(s => blank(s[0], hk)); }
+    for (const [st, hs] of Object.entries(g.hits)) for (const hk of Object.keys(hs)) mark(st, hk, "ts");
+    console.log("GLM: cuadros", g.frames, "· estaciones con rayos", Object.keys(g.hits).length);
+  } catch (e) { console.log("GLM no disponible:", e.message); }
+  // Lluvia medida por estaciones automáticas de la DMH a ≤ 25 km de cada punto.
+  try {
+    const emas = await fetchEmas(1.5, now);
+    for (const s of STATIONS) for (const e of emas) {
+      const km = Math.hypot((e.lat - s[2]) * 111, (e.lon - s[3]) * 111 * Math.cos(s[2] * Math.PI / 180));
+      if (km > 25 || e.rain == null) continue;
+      const hk = new Date(e.t * 1000).toISOString().slice(0, 13);
+      if (e.rain > 0) mark(s[0], hk, "ra"); else blank(s[0], hk);
+    }
+  } catch (e) { console.log("EMAs DMH no respondieron:", e.message); }
   // --- alertas emitidas
   try {
     const d = await get("https://api.open-meteo.com/v1/forecast?" + new URLSearchParams({
@@ -91,7 +112,7 @@ async function main() {
   const med = arr => (arr.length ? arr.sort((x, y) => x - y)[Math.floor(arr.length / 2)] : null);
   const out = {
     updated: new Date(now).toISOString(), days: DAYS,
-    method: "Alertas de tormenta y lluvia de CLIMA PY calculadas para 7 aeropuertos de Paraguay y comparadas con lo observado en su METAR (±1 h). Aproximado: el aeropuerto solo ve su entorno.",
+    method: "Alertas de tormenta y lluvia de CLIMA PY para 7 ciudades de Paraguay, comparadas (±1 h) con lo observado: tormenta = rayos del satélite GOES-19 a ≤ 20 km o tormenta en el METAR; lluvia = METAR o estaciones automáticas de la DMH a ≤ 25 km.",
     storm: { ...res.storm, hitRate: pct(res.storm.hits, res.storm.hits + res.storm.false), detected: pct(res.storm.observed - res.storm.missed, res.storm.observed), medianLeadH: med(leads.storm) },
     rain: { ...res.rain, hitRate: pct(res.rain.hits, res.rain.hits + res.rain.false), medianLeadH: med(leads.rain) },
     pending: Object.values(log.issued).filter(a => a.to + 2 * H > now).length

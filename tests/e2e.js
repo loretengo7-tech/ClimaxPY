@@ -114,7 +114,7 @@ async function setup(ctx, opts = {}) {
   await page.waitForFunction(() => ['ok', 'warn', 'error'].includes(document.getElementById('ppState').dataset.kind) && document.querySelector('#ppForecast .pp-marks'), null, { timeout: 30000 }).catch(() => {});
   ok(/Medido ahora/.test(await page.textContent('#ppObs')), 'CLIMA PY+ · observación METAR real: ' + (await page.textContent('#ppObs .pp-obs-top').catch(() => 'no')).trim());
   ok(!!(await page.$('#ppForecast .pp-marks')) && /peso/.test(await page.textContent('#ppForecast')), 'CLIMA PY+ · pronóstico corregido + pesos: ' + (await page.textContent('#ppForecast .pp-weights').catch(() => '')).trim().slice(0, 120));
-  ok((await page.$$('#ppStations span')).length >= 5, 'CLIMA PY+ · estaciones: ' + (await page.textContent('#ppStations')).slice(0, 120));
+  ok((await page.$$('#ppStations span')).length >= 5 || /DMH \d{2,} estaciones/.test(await page.textContent('#ppStations')), 'CLIMA PY+ · estaciones: ' + (await page.textContent('#ppStations')).slice(0, 120));
   await page.screenshot({ path: OUT + '/desktop-precision.png' });
   // Alerta: aviso vigente leído de la página oficial
   ok(/DMH: no hay aviso meteorológico vigente|AVISO METEOROLÓGICO VIGENTE/.test(await page.textContent('#alOfficial')), 'Alertas · aviso vigente DMH leído vía proxy: ' + (await page.textContent('#alOfficial .al-official-link b, #alOfficial .al-vigente b').catch(() => '?')));

@@ -39,6 +39,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Dependencias (lector de imágenes del satélite)
+        run: npm install --no-audit --no-fund --silent
+
       - name: Calibrar
         run: node scripts/calibrate.mjs datos
 

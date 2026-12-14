@@ -31,6 +31,7 @@ const RULES = ${JSON.stringify(rules)};
 const PROXY = [
   [/^\\/proxy\\/metar$/, () => "https://aviationweather.gov/api/data/metar"],
   [/^\\/proxy\\/dmh\\/avisos$/, () => "https://www.meteorologia.gov.py/avisos/"],
+  [/^\\/proxy\\/dmh\\/emas$/, () => "https://www.meteorologia.gov.py/emas/data.json"],
   [/^\\/proxy\\/dmh\\/nivel-rio\\/([\\w.\\-\\/]*)$/, m => "https://www.meteorologia.gov.py/nivel-rio/" + m[1]]
 ];
 const B = {};

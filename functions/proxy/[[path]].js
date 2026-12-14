@@ -3,6 +3,7 @@
 const ROUTES = [
   [/^metar$/, () => "https://aviationweather.gov/api/data/metar"],
   [/^dmh\/avisos$/, () => "https://www.meteorologia.gov.py/avisos/"],
+  [/^dmh\/emas$/, () => "https://www.meteorologia.gov.py/emas/data.json"],
   [/^dmh\/nivel-rio\/([\w.\-\/]*)$/, m => "https://www.meteorologia.gov.py/nivel-rio/" + m[1]]
 ];
 export async function onRequest({ request, params }) {

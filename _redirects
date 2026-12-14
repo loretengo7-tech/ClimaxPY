@@ -4,5 +4,7 @@
 # DMH/DINAC: alturas de ríos y página de avisos vigentes
 /proxy/dmh/nivel-rio/*  https://www.meteorologia.gov.py/nivel-rio/:splat  200
 /proxy/dmh/avisos  https://www.meteorologia.gov.py/avisos/  200
+# DMH/DINAC: red de estaciones meteorológicas automáticas (datos actuales)
+/proxy/dmh/emas  https://www.meteorologia.gov.py/emas/data.json  200
 # OpenStreetMap Overpass (respaldo si el navegador no puede conectar directo)
 /proxy/overpass  https://overpass-api.de/api/interpreter  200

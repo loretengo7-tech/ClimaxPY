@@ -2,8 +2,8 @@
 //
 // Cómo funciona (todo en el navegador, sin servidor propio):
 //  1. Observaciones METAR reales de aeropuertos de Paraguay y países vecinos (NOAA Aviation Weather
-//     Center, https://aviationweather.gov/data/api/). Se leen vía el proxy de Netlify /proxy/metar
-//     porque esa API no permite CORS.
+//     Center) y de la red de estaciones automáticas de la DMH/DINAC (meteorologia.gov.py/emas/).
+//     Se leen vía /proxy/ porque esas fuentes no permiten CORS.
 //  2. Se compara lo medido con lo que pronosticaban ECMWF, GFS, ICON, AIFS y GEM para esa misma hora.
 //  3. Cada modelo recibe un peso según su error actual (el que acierta más, pesa más).
 //  4. Al promedio ponderado se le resta el sesgo observado, que se desvanece en ~6 h.
@@ -25,30 +25,50 @@ function km(a, b, c, d) {
   return 2 * R * Math.asin(Math.sqrt(x));
 }
 
-// ---------- Observaciones METAR ----------
+// ---------- Observaciones: aeropuertos (METAR) + estaciones automáticas de la DMH (EMAs) ----------
+async function fetchT(url, ms = 15000) {
+  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), ms);
+  try { const r = await fetch(url, { signal: ctrl.signal }); if (!r.ok) throw new Error("HTTP " + r.status); return await r.json(); }
+  finally { clearTimeout(t); }
+}
+async function loadMetar() {
+  // Paraguay y alrededores (Brasil, Argentina, Bolivia): lat -28..-19, lon -63..-54
+  const d = await fetchT("/proxy/metar?" + new URLSearchParams({ bbox: "-28.5,-63,-19,-53.5", format: "json", hours: "3" }));
+  if (!Array.isArray(d)) throw new Error("Formato inesperado");
+  const latest = {};
+  d.forEach(m => {
+    if (!num(m.temp) || !num(m.lat)) return;
+    const t = Date.parse(m.reportTime);
+    if (!latest[m.icaoId] || t > latest[m.icaoId].t) latest[m.icaoId] = { id: m.icaoId, name: m.name || m.icaoId, lat: m.lat, lon: m.lon, t, temp: m.temp, dewp: m.dewp, wspd: m.wspd, wgst: m.wgst, wdir: m.wdir, altim: m.altim, wx: m.wxString || "", raw: m.rawOb, elev: m.elev, src: "METAR" };
+  });
+  return Object.values(latest);
+}
+// Red oficial de la DMH/DINAC (~50 estaciones transmitiendo), la misma de meteorologia.gov.py/emas/
+async function loadEmas() {
+  const d = await fetchT("/proxy/dmh/emas");
+  const out = [];
+  for (const e of Object.values(d.estaciones || {})) {
+    const m = e.metadatos || {}, o = e.ultima_observacion || {};
+    const t = Date.parse((o.fecha && o.fecha.utc || "").replace("+0000", "Z"));
+    const T = o.temperatura_aire && o.temperatura_aire.valor;
+    if (!t || Date.now() - t > 3 * 3600e3 || !num(T) || T < -15 || T > 50 || !num(m.latitud)) continue;
+    const H = o.humedad_relativa && o.humedad_relativa.valor, V = o.velocidad_viento && o.velocidad_viento.valor;
+    out.push({ id: "DMH" + (m.codigo_omm || m.codigo || m.id), name: m.ciudad || m.nombre || "Estación DMH", full: m.nombre, lat: m.latitud, lon: m.longitud, t, temp: T,
+      rh: num(H) && H >= 0 && H <= 100 ? H : null, wspd: num(V) ? Math.round(V * 1.944) : null, wdir: o.direccion_viento && o.direccion_viento.valor, wx: "",
+      rain: o.precipitacion && o.precipitacion.valor, elev: num(m.altura) ? m.altura : null, src: "DMH" });
+  }
+  return out;
+}
 async function loadObs() {
   try {
     const c = JSON.parse(localStorage.getItem(LS_OBS) || "null");
-    if (c && Date.now() - c.at < 10 * 60e3) return c.data;
+    if (c && Date.now() - c.at < 10 * 60e3 && c.v === 2) return c.data;
   } catch (_) {}
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), 15000);
-  try {
-    // Paraguay y alrededores (Brasil, Argentina, Bolivia): lat -28..-19, lon -63..-54
-    const r = await fetch("/proxy/metar?" + new URLSearchParams({ bbox: "-28.5,-63,-19,-53.5", format: "json", hours: "3" }), { signal: ctrl.signal });
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    const d = await r.json();
-    if (!Array.isArray(d)) throw new Error("Formato inesperado");
-    const latest = {};
-    d.forEach(m => {
-      if (!num(m.temp) || !num(m.lat)) return;
-      const t = Date.parse(m.reportTime);
-      if (!latest[m.icaoId] || t > latest[m.icaoId].t) latest[m.icaoId] = { id: m.icaoId, name: m.name || m.icaoId, lat: m.lat, lon: m.lon, t, temp: m.temp, dewp: m.dewp, wspd: m.wspd, wgst: m.wgst, wdir: m.wdir, altim: m.altim, wx: m.wxString || "", raw: m.rawOb, elev: m.elev };
-    });
-    const data = Object.values(latest);
-    try { localStorage.setItem(LS_OBS, JSON.stringify({ at: Date.now(), data })); } catch (_) {}
-    return data;
-  } finally { clearTimeout(t); }
+  const [a, b] = await Promise.allSettled([loadMetar(), loadEmas()]);
+  if (a.status === "rejected" && b.status === "rejected") throw a.reason;
+  const data = [...(a.value || []), ...(b.value || [])];
+  try { localStorage.setItem(LS_OBS, JSON.stringify({ at: Date.now(), v: 2, data })); } catch (_) {}
+  return data;
 }
 
 function rh(t, td) {
@@ -79,16 +99,22 @@ export function blend(models, obs, cal) {
   if (!ids.length) return null;
   const tObs = obs ? obs.t / 1000 : null;
   // Calibración histórica (GitHub Actions): sesgo propio de cada modelo en la estación y error medio regional.
-  const hb = id => (cal && cal.station && cal.station[id] && cal.station[id].n >= 24 ? cal.station[id].bias : 0);
+  // Sesgo propio de cada modelo en la estación; si hay historia suficiente, el de la franja horaria (madrugada/mañana/tarde/noche).
+  const band = t => Math.floor((((t / 3600 - 3) % 24) + 24) % 24 / 6);
+  const hb = (id, t) => {
+    const s = cal && cal.station && cal.station[id]; if (!s || s.n < 24) return 0;
+    const b = t != null && s.hb && s.hb[band(t)];
+    return b && b.n >= 20 ? b.bias : s.bias;
+  };
   const hm = id => (cal && cal.models && cal.models[id] && cal.models[id].n >= 48 ? cal.models[id].mae : null);
-  const val = (id, t) => { const v = at(models[id].times, models[id].temps, t); return num(v) ? v - hb(id) : null; };
+  const val = (id, t) => { const v = at(models[id].times, models[id].temps, t); return num(v) ? v - hb(id, t) : null; };
   const info = ids.map(id => {
     const v = tObs ? val(id, tObs) : null;
     const err = num(v) && obs ? v - obs.temp : null;
     const h = hm(id);
     // Peso = inverso del error cuadrático: combina el error de ahora con el histórico (si hay suficiente historia).
     const e2 = num(err) && num(h) ? 0.5 * err * err + 0.5 * h * h : num(err) ? err * err : num(h) ? h * h : null;
-    return { id, err, hist: h, hbias: hb(id), w: num(e2) ? 1 / (e2 + 0.25) : 1 };
+    return { id, err, hist: h, hbias: hb(id, tObs), w: num(e2) ? 1 / (e2 + 0.25) : 1 };
   });
   const W = info.reduce((s, x) => s + x.w, 0);
   info.forEach(x => (x.w /= W));
@@ -220,10 +246,10 @@ function renderObs(obs, nearest) {
     el.innerHTML = `<div class="pp-noobs">No hay una estación meteorológica con datos recientes a menos de 90 km de ${esc(P.place.name)}${nearest ? ` (la más cercana es ${esc(nearest.id)}, a ${Math.round(nearest.d)} km)` : ""}. Se usa solo la combinación de modelos.</div>`;
     return;
   }
-  const h = rh(obs.temp, obs.dewp);
+  const h = num(obs.rh) ? Math.round(obs.rh) : rh(obs.temp, obs.dewp);
   const age = Math.round((Date.now() - obs.t) / 60000);
   el.innerHTML = `
-    <div class="pp-obs-top"><span class="pp-live"></span><b>Medido ahora</b> · ${esc(obs.id)} ${esc(obs.name.split(",")[0])} · a ${Math.round(obs.d)} km · hace ${age} min</div>
+    <div class="pp-obs-top"><span class="pp-live"></span><b>Medido ahora</b> · ${obs.src === "DMH" ? "Estación automática DMH" : esc(obs.id)} ${esc(obs.name.split(",")[0])} · a ${Math.round(obs.d)} km · hace ${age} min</div>
     <div class="pp-obs-grid">
       <div><small>Temperatura</small><b>${obs.temp.toFixed(0)}°</b></div>
       <div><small>Humedad</small><b>${h != null ? h + "%" : "--"}</b></div>
@@ -255,7 +281,7 @@ function renderForecast(b, obs) {
       <path d="${path("v")}" class="pp-line c-line" fill="none" pathLength="1"/>${obsDot}</svg>
     <div class="pp-legend"><span><i class="a"></i>CLIMA PY+ (corregido)</span><span><i class="b"></i>Promedio de modelos sin corregir</span>${obs ? '<span><i class="c"></i>Observación real</span>' : ""}</div>
     <div class="pp-weights">${b.info.map(i => `<span><b>${NAMES[i.id]}</b> peso ${(i.w * 100).toFixed(0)}%${num(i.err) ? ` · error actual ${i.err > 0 ? "+" : ""}${i.err.toFixed(1)}°` : ""}</span>`).join("")}${obs ? `<span>Sesgo corregido: <b>${b.bias > 0 ? "+" : ""}${b.bias.toFixed(1)}°</b></span>` : ""}${b.dz ? `<span>Ajuste por altura: estación ${b.dz > 0 ? Math.round(b.dz) + " m más baja" : Math.round(-b.dz) + " m más alta"}</span>` : ""}</div>
-    <div class="pp-cal">${b.cal && b.cal.pairs ? `Calibración histórica: <b>${b.cal.pairs.toLocaleString("es-PY")}</b> comparaciones modelo vs. estación de los últimos ${b.cal.days || "?"} días · actualizada ${new Date(b.cal.updated).toLocaleString("es-PY", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}${b.cal.station ? " · incluye el sesgo propio de esta estación" : ""}` : "Calibración histórica: todavía acumulando datos (se activa sola cuando hay suficiente historia)."}</div>`;
+    <div class="pp-cal">${b.cal && b.cal.pairs ? `Calibración histórica: <b>${b.cal.pairs.toLocaleString("es-PY")}</b> comparaciones modelo vs. estación de los últimos ${b.cal.days || "?"} días · actualizada ${new Date(b.cal.updated).toLocaleString("es-PY", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}${b.cal.station ? " · incluye el sesgo propio de esta estación" : ""}${(() => { const m = b.cal.station && (b.cal.station.promedio || b.cal.station.ecmwf); return m && m.n >= 48 ? ` · <b>en esta zona solemos errar ±${m.mae.toFixed(1)} °C</b>` : ""; })()}` : "Calibración histórica: todavía acumulando datos (se activa sola cuando hay suficiente historia)."}</div>`;
 }
 
 function renderVerif(v) {
@@ -267,8 +293,10 @@ function renderVerif(v) {
 
 function renderStations(list) {
   const py = list.filter(s => /^SG/.test(s.id)).sort((a, b) => b.temp - a.temp);
-  const other = list.filter(s => !/^SG/.test(s.id));
+  const dmh = list.filter(s => s.src === "DMH");
+  const other = list.filter(s => s.src !== "DMH" && !/^SG/.test(s.id));
   $("ppStations").innerHTML = py.map(s => `<span title="${esc(s.raw || "")}"><b>${esc(s.id)}</b> ${s.temp.toFixed(0)}°</span>`).join("") +
+    (dmh.length ? `<span><b>DMH</b> ${dmh.length} estaciones automáticas</span>` : "") +
     (other.length ? `<span class="muted">+ ${other.length} estaciones de países vecinos</span>` : "");
 }
 

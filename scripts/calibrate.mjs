@@ -12,12 +12,13 @@
 // Pruebas: OM_MOCK=1 usa pronósticos sintéticos; NOW=<unix> simula otra hora.
 import fs from "node:fs";
 import path from "node:path";
+import { fetchEmas } from "./emas.mjs";
 
 const DIR = process.argv[2] || "data";
 const NOW = +process.env.NOW || Math.floor(Date.now() / 1000);
 const KEEP_DAYS = 45;
 const LEADS = [6, 12, 24];
-const MODELS = { ecmwf: "ecmwf_ifs025", gfs: "gfs_seamless", icon: "icon_seamless", aifs: "ecmwf_aifs025_single", graphcast: "gfs_graphcast025", gem: "gem_seamless" };
+const MODELS = { ecmwf: "ecmwf_ifs025", gfs: "gfs_seamless", icon: "icon_seamless", aifs: "ecmwf_aifs025_single", gem: "gem_seamless" };
 const UA = { "User-Agent": "CLIMA-PY-calibration/1.0 (GitHub Actions)" };
 
 const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(path.join(DIR, f), "utf8")); } catch { return d; } };
@@ -58,7 +59,12 @@ async function main() {
     const t = Math.floor(Date.parse(m.reportTime) / 1000);
     if (!obs[m.icaoId] || t > obs[m.icaoId].t) obs[m.icaoId] = { id: m.icaoId, lat: m.lat, lon: m.lon, elev: m.elev, t, temp: m.temp, name: m.name };
   }
+  // Red de estaciones automáticas de la DMH (EMAs): muchas más estaciones dentro de Paraguay.
+  try {
+    for (const e of await fetchEmas(3, NOW * 1000)) if (num(e.temp)) obs[e.id] = { id: e.id, lat: e.lat, lon: e.lon, elev: e.elev, t: e.t, temp: e.temp, name: e.name, src: "dmh" };
+  } catch (err) { log.push("EMAs DMH no respondieron: " + err.message); }
   const stations = Object.values(obs).filter(o => NOW - o.t < 3 * 3600);
+  log.push(`de ellas, estaciones automáticas DMH: ${stations.filter(s => s.src === "dmh").length}`);
   log.push(`estaciones con observación reciente: ${stations.length}`);
 
   // 2) Comparar pronósticos pendientes con observaciones
@@ -114,22 +120,27 @@ async function main() {
   // 4) Calibración (ventana móvil)
   pairs = pairs.filter(p => NOW - p[1] < KEEP_DAYS * 86400);
   const agg = () => ({ n: 0, se: 0, ae: 0 });
-  const models = {}, st = {}, lead = {};
-  for (const [sid, , L, o, m0] of pairs) {
+  const models = {}, st = {}, lead = {}, hod = {};
+  // Franja horaria local de Paraguay (UTC−3): 0 madrugada · 1 mañana · 2 tarde · 3 noche.
+  const band = v => Math.floor((((v / 3600 - 3) % 24) + 24) % 24 / 6);
+  for (const [sid, v, L, o, m0] of pairs) {
     // "promedio" = media simple de los modelos disponibles: la referencia que CLIMA PY+ tiene que superar.
     const vals = Object.values(m0).filter(num);
     const m = vals.length >= 3 ? { ...m0, promedio: vals.reduce((x, y) => x + y, 0) / vals.length } : m0;
     for (const [id, v] of Object.entries(m)) {
       const e = v - o;
-      for (const a of [models[id] ||= agg(), ((st[sid] ||= {})[id] ||= agg()), ((lead[id] ||= {})[L] ||= agg())]) { a.n++; a.se += e; a.ae += Math.abs(e); if (Math.abs(e) <= 2) a.ok2 = (a.ok2 || 0) + 1; }
+      for (const a of [models[id] ||= agg(), ((st[sid] ||= {})[id] ||= agg()), ((lead[id] ||= {})[L] ||= agg()), (((hod[sid] ||= {})[id] ||= {})[band(v)] ||= agg())]) { a.n++; a.se += e; a.ae += Math.abs(e); if (Math.abs(e) <= 2) a.ok2 = (a.ok2 || 0) + 1; }
     }
   }
   const fin = a => ({ n: a.n, bias: r1(a.se / a.n), mae: Math.round(a.ae / a.n * 100) / 100, hit2: Math.round(100 * (a.ok2 || 0) / a.n) });
   const out = {
     updated: new Date(NOW * 1000).toISOString(), days: KEEP_DAYS, pairs: pairs.length,
-    method: "Error = pronóstico del modelo − temperatura METAR observada, a +6/+12/+24 h. Ventana móvil de " + KEEP_DAYS + " días.",
+    method: "Error = pronóstico del modelo − temperatura observada (aeropuertos METAR y estaciones automáticas de la DMH), a +6/+12/+24 h, también por franja horaria. Ventana móvil de " + KEEP_DAYS + " días.",
     models: Object.fromEntries(Object.entries(models).map(([id, a]) => [id, { ...fin(a), lead: Object.fromEntries(Object.entries(lead[id]).map(([L, b]) => [L, fin(b)])) }])),
-    stations: Object.fromEntries(Object.entries(st).map(([sid, ms]) => [sid, Object.fromEntries(Object.entries(ms).map(([id, a]) => [id, fin(a)]))]))
+    // Por estación y modelo: error total y sesgo por franja horaria ("hb"), para corregir cada hora del día.
+    stations: Object.fromEntries(Object.entries(st).map(([sid, ms]) => [sid, Object.fromEntries(Object.entries(ms).map(([id, a]) => [id, { ...fin(a), hb: Object.fromEntries(Object.entries(hod[sid][id]).map(([b, x]) => [b, { n: x.n, bias: r1(x.se / x.n) }])) }]))])),
+    // Ubicación de cada estación (la app elige la más cercana)
+    where: Object.fromEntries(Object.values(obs).map(o => [o.id, [Math.round(o.lat * 1e3) / 1e3, Math.round(o.lon * 1e3) / 1e3, o.src === "dmh" ? "DMH" : "METAR"]])),
   };
   wr("pending.json", pending);
   wr("pairs.json", pairs);
