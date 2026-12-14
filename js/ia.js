@@ -3,7 +3,7 @@
 // al pronóstico actual de Open-Meteo, y la ajusta con la medición más reciente de una estación DMH cercana.
 // Muestra siempre lado a lado el modelo original y la IA, y cuánto mejoró la IA en una prueba con datos que no vio.
 // Si algo falla, la sección lo dice y el resto de la app sigue igual.
-import { dayFeats, plog } from "./stormfeats.js";
+import { dayFeats, predict } from "./stormfeats.js?v=2";
 const MODEL_URL = "https://raw.githubusercontent.com/loretengo7-tech/ClimaxPY/ia/ia-model.json";
 const STORM_URL = "https://raw.githubusercontent.com/loretengo7-tech/ClimaxPY/ia/storm-model.json";
 const VER_URL = "https://raw.githubusercontent.com/loretengo7-tech/ClimaxPY/hist/verificacion.json";
@@ -78,20 +78,20 @@ async function stormHtml(p, H) {
     if (I.storm === undefined) I.storm = await getJSON(STORM_URL + "?t=" + Math.floor(Date.now() / 36e5)).catch(() => null);
     if (I.ver === undefined) I.ver = await getJSON(VER_URL + "?t=" + Math.floor(Date.now() / 36e5)).catch(() => null);
     const S = I.storm; if (!S || !S.leads) return "";
-    const byT = new Map(H.time.map((s, k) => [Date.parse(s + ":00Z"), { cape: H.cape[k], precipitation: H.precipitation[k], lifted_index: H.lifted_index[k], wind_gusts_10m: H.wind_gusts_10m[k], relative_humidity_2m: H.relative_humidity_2m[k] }]));
+    const byT = new Map(H.time.map((s, k) => [Date.parse(s + ":00Z"), Object.fromEntries((S.vars || []).map(v => [v, H[v] ? H[v][k] : null]))]));
     const todayStart = Math.floor((Date.now() - LOC) / DAY) * DAY + LOC, rows = [];
     for (const L of [1, 2]) {
       const m = S.leads[L]; if (!m || !m.use) continue;
       const start = todayStart + L * DAY, hs = [];
       for (let k = 0; k < 24; k++) { const h = byT.get(start + k * 3600e3); hs.push(h ? Object.fromEntries((S.vars || []).map(v => [v, h[v]])) : null); }
-      const f = dayFeats(hs, p.lat, start); if (!f) continue;
-      const pr = plog(m.w, f.x), warn = pr >= m.threshold;
+      const f = dayFeats(hs, p.lat, start, S.vars); if (!f) continue;
+      const pr = predict(m, f.x), warn = pr >= m.threshold;
       rows.push(`<div class="ia-st ${warn ? "ia-warn" : ""}"><small>${L === 1 ? "Mañana" : "Pasado mañana"} (${new Date(start + 12 * 3600e3).toLocaleDateString("es-PY", { weekday: "long", day: "numeric", timeZone: "America/Asuncion" })})</small><b>${Math.round(pr * 100)}%</b><span>${warn ? "⚠️ Aviso IA de tormenta" : pr >= m.threshold * 0.6 ? "Posible" : "Poco probable"}</span></div>`);
     }
     if (!rows.length) return `<div class="muted small">⛈️ La IA de tormentas todavía no superó su prueba de precisión, así que no la mostramos.</div>`;
     const t = (S.leads[1] || S.leads[2]).test, v = I.ver && I.ver.leads && I.ver.leads[1];
     return `<div class="ia-sub">⛈️ Probabilidad de tormenta (día con rayos/truenos)</div><div class="ia-storm">${rows.join("")}</div>
-      <div class="ia-proof">📊 <b>Prueba</b> (${esc(t.from)} a ${esc(t.to)}, ${t.n.toLocaleString("es-PY")} días-estación que la IA no vio): avisó con 24 h el <b>${Math.round(t.pod * 100)}%</b> de los días con tormenta; <b>${Math.round(t.far * 100)}%</b> de sus avisos fueron falsas alarmas. Puntaje Brier ${t.brierIA} (promedio histórico: ${t.brierClim}; regla simple inestabilidad×lluvia: ${t.brierProxy}).
+      <div class="ia-proof">📊 <b>Prueba</b> (${esc(t.from)} a ${esc(t.to)}, ${t.n.toLocaleString("es-PY")} días-estación ${S.leads[1] && S.leads[1].testScope === "solo estaciones de Paraguay" ? "en Paraguay " : ""}que la IA no vio): avisó con 24 h el <b>${Math.round(t.pod * 100)}%</b> de los días con tormenta; <b>${Math.round(t.far * 100)}%</b> de sus avisos fueron falsas alarmas. Puntaje Brier ${t.brierIA} (promedio histórico: ${t.brierClim}; regla simple inestabilidad×lluvia: ${t.brierProxy}).
       ${v && v.days ? `<br>📒 <b>Registro en vivo</b> desde ${esc(v.from)}: ${v.days} días-aeropuerto, ${v.hits} tormentas avisadas, ${v.misses} sin aviso, ${v.falseAlarms} falsas alarmas.` : `<br>📒 El registro en vivo de aciertos empezó ahora: cada día se guarda el pronóstico y se compara con lo que reportan los aeropuertos.`}</div>`;
   } catch (_) { return ""; }
 }
@@ -103,7 +103,9 @@ async function run() {
   try {
     if (!I.model) I.model = await getJSON(MODEL_URL + "?t=" + Math.floor(Date.now() / 36e5));
     if (!I.model.stations || !I.model.stations.length) throw new Error("modelo vacío");
-    const fc = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&hourly=temperature_2m,precipitation,cape,lifted_index,wind_gusts_10m,relative_humidity_2m&forecast_days=4&past_days=1&timezone=GMT`);
+    if (I.storm === undefined) I.storm = await getJSON(STORM_URL + "?t=" + Math.floor(Date.now() / 36e5)).catch(() => null);
+    const hv = ["temperature_2m", "precipitation", ...((I.storm && I.storm.vars) || [])].filter((v, i, a) => a.indexOf(v) === i);
+    const fc = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&hourly=${hv.join(",")}&forecast_days=4&past_days=1&timezone=GMT`);
     const now = Date.now(), H = fc.hourly;
     let hourly = H.time.map((s, i) => ({ t: Date.parse(s + ":00Z"), f: H.temperature_2m[i], pr: H.precipitation[i] })).filter(x => num(x.f));
     hourly.forEach(x => { const L = Math.max(0, Math.min(2, Math.floor((x.t - now) / DAY))); x.L = L; x.ia = correct(p, x.f, x.t, L); });

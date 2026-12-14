@@ -12,7 +12,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fetchEmas } from "./emas.mjs";
-import { dayFeats, plog } from "../js/stormfeats.js";
+import { dayFeats, predict } from "../js/stormfeats.js";
 
 const DIR = process.argv[2] || "hist";
 const UA = { "User-Agent": "CLIMA-PY-historial/1.0 (GitHub Actions)" };
@@ -69,7 +69,7 @@ if (hourPY >= 18 && !made[today] && Object.keys(airports).length) {
   try {
     const model = await get(MODEL + "?t=" + now);
     const ids = Object.keys(airports), A = ids.map(i => airports[i]);
-    const vars = ["cape", "precipitation", "lifted_index", "wind_gusts_10m", "relative_humidity_2m"].filter(v => (model.vars || []).includes(v));
+    const vars = model.vars || ["cape", "precipitation"];
     const j = await get(`https://api.open-meteo.com/v1/forecast?latitude=${A.map(a => a.lat).join(",")}&longitude=${A.map(a => a.lon).join(",")}&hourly=${vars.join(",")}&forecast_days=4&timezone=GMT`);
     const arr = Array.isArray(j) ? j : [j];
     const todayStart = Date.parse(today) + LOC;
@@ -79,9 +79,9 @@ if (hourPY >= 18 && !made[today] && Object.keys(airports).length) {
         const m = model.leads[L]; if (!m) continue;
         const start = todayStart + L * DAY, hs = [];
         for (let k = 0; k < 24; k++) hs.push(byT.get(start + k * 3600e3));
-        const f = dayFeats(hs, A[i].lat, start); if (!f) continue;
+        const f = dayFeats(hs, A[i].lat, start, model.vars); if (!f) continue;
         const tgt = dayKey(start + 12 * 3600e3), e = ((pr[tgt] ||= {})[ids[i]] ||= {});
-        if (e["p" + L] === undefined) { e["p" + L] = +plog(m.w, f.x).toFixed(3); e["thr" + L] = m.threshold; e["use" + L] = !!m.use; }
+        if (e["p" + L] === undefined) { e["p" + L] = +predict(m, f.x).toFixed(3); e["thr" + L] = m.threshold; e["use" + L] = !!m.use; }
       }
     });
     made[today] = new Date().toISOString();
