@@ -12,7 +12,8 @@ const X = { place: null };
 const NUMS = [
   ["911", "Emergencias (Sistema 911: policía, ambulancia, rescate)"],
   ["132", "Bomberos Voluntarios"],
-  ["141", "SEME · Emergencias médicas"]
+  ["141", "SEME · Emergencias médicas"],
+  ["160", "ANDE · Cortes de luz y cables caídos (WhatsApp 0962 160 160)"]
 ];
 const CATN = { hospital: "Hospital", clinic: "Centro de salud", pharmacy: "Farmacia", fire: "Bomberos", police: "Comisaría", shelter: "Refugio", water: "Agua potable" };
 const GUIDES = [
