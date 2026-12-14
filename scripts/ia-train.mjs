@@ -50,7 +50,7 @@ async function stations() {
   for (const l of t.split("\n").slice(1)) {
     const c = csvRow(l); if (c.length < 11 || c[3] !== "PA") continue;
     const lat = +c[6], lon = +c[7];
-    if (!lat || !lon || +c[10] < 20250101 || +c[9] > 20230101) continue;
+    if (!(lat > -28.5 && lat < -19 && lon > -63 && lon < -54) || +c[10] < 20250101 || +c[9] > 20230101) continue;
     out.push({ id: c[0] + "-" + c[1], name: c[2], lat, lon });
   }
   return out;
@@ -64,8 +64,16 @@ async function obs(st) {
   for (let y = y0; y <= y1; y++) {
     if (MOCK) { parseLite(mockIsd(st, y), m); continue; }
     // NOAA NCEI "global-hourly" (ISD completo en CSV): TMP = "+0253,1" (°C×10, calidad); AA1 = "06,0012,9,1" (horas, mm×10)
-    const csv = await get(`https://www.ncei.noaa.gov/data/global-hourly/access/${y}/${st.id.replace("-", "")}.csv`, "text");
-    if (!csv || !/^"?STATION/.test(csv)) { if (csv) console.log(`  ${st.name} ${y}: respuesta inesperada`); continue; }
+    // Espejo oficial de NOAA en AWS Open Data (noaa-global-hourly-pds); si falla, el servidor de NCEI.
+    const fid = st.id.replace("-", "");
+    let csv = null;
+    for (const u of [`https://noaa-global-hourly-pds.s3.amazonaws.com/${y}/${fid}.csv`, `https://www.ncei.noaa.gov/data/global-hourly/access/${y}/${fid}.csv`]) {
+      try { csv = await get(u, "text", 2); } catch (e) { csv = null; }
+      if (csv && /^"?STATION/.test(csv)) break;
+      if (y === 2024) console.log(`  ${st.name} ${y}: ${u.split("/")[2]} → ${csv === null ? "sin archivo" : csv.slice(0, 80).replace(/\s+/g, " ")}`);
+      csv = null;
+    }
+    if (!csv) continue;
     const lines = csv.split("\n"), head = splitCsv(lines[0]), iD = head.indexOf("DATE"), iT = head.indexOf("TMP");
     const iA = ["AA1", "AA2", "AA3"].map(k => head.indexOf(k)).filter(i => i >= 0);
     for (let k = 1; k < lines.length; k++) {
