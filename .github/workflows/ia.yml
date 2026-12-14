@@ -1,0 +1,39 @@
+# CLIMA PY · entrenamiento del "Pronóstico IA" (corrección aprendida de años de pronósticos vs. mediciones).
+# Gratis en GitHub Actions. Resultado en la rama "ia" (ia-model.json), que la app lee desde raw.githubusercontent.com.
+name: Pronóstico IA (entrenamiento)
+
+on:
+  schedule:
+    - cron: "41 7 * * 1"   # lunes 04:41 hora PY: reentrena con la semana nueva
+  push:
+    branches: [claude/clima-py-v9]
+    paths: ["scripts/ia-train.mjs", ".github/workflows/ia.yml"]
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ia
+  cancel-in-progress: true
+
+jobs:
+  entrenar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Entrenar y probar
+        run: node scripts/ia-train.mjs salida
+      - name: Publicar en la rama ia
+        run: |
+          cd salida
+          git init -q -b ia
+          git config user.name "clima-py-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "IA $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:ia
