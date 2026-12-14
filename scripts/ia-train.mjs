@@ -29,12 +29,13 @@ const num = v => typeof v === "number" && isFinite(v);
 const r2 = v => Math.round(v * 100) / 100;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-async function get(url, type = "json", tries = 4) {
+async function get(url, type = "json", tries = 6) {
   let last;
   for (let i = 0; i < tries; i++) {
     try {
       const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(120000) });
       if (r.status === 404) return null;
+      if (r.status === 429) { console.log("  límite de Open-Meteo: espero 70 s"); await sleep(70000); continue; } // respetar el límite gratuito
       if (!r.ok) throw new Error("HTTP " + r.status + " " + url.slice(0, 90));
       return type === "json" ? await r.json() : type === "text" ? await r.text() : Buffer.from(await r.arrayBuffer());
     } catch (e) { last = e; await sleep(4000 * (i + 1)); }
@@ -57,7 +58,7 @@ async function stations() {
     else if (c[3] !== "PA" && lat > -30 && lat < -17 && lon > -64 && lon < -51 && !/\bAFB\b|\bBASE\b/.test(c[2])) out.push({ id: c[0] + "-" + c[1], name: c[2] + " (" + c[3] + ")", lat, lon, core: false });
   }
   const d = s => Math.hypot(s.lat + 23.4, s.lon + 58.4);
-  const nb = out.filter(s => !s.core).sort((a, b) => d(a) - d(b)).slice(0, 35);
+  const nb = out.filter(s => !s.core).sort((a, b) => d(a) - d(b)).slice(0, 22);
   return out.filter(s => s.core).concat(nb);
 }
 
@@ -137,19 +138,23 @@ async function forecasts(st) {
 // Variables de tormenta pronosticadas 1 y 2 días antes (Previous Runs API). Si alguna no existe en el archivo, se prueba sin ella.
 async function stormVars(base) {
   const out = { 1: new Map(), 2: new Map() };
-  const tries = STORM_VARS ? [STORM_VARS] : [["cape", "lifted_index", "convective_inhibition", "total_column_integrated_water_vapour", "precipitation", "wind_gusts_10m", "relative_humidity_2m"], ["cape", "lifted_index", "convective_inhibition", "precipitation", "wind_gusts_10m", "relative_humidity_2m"], ["cape", "lifted_index", "precipitation", "wind_gusts_10m", "relative_humidity_2m"], ["cape", "precipitation", "wind_gusts_10m", "relative_humidity_2m"], ["cape", "precipitation"]];
+  const tries = STORM_VARS ? [STORM_VARS] : [["cape", "lifted_index", "convective_inhibition", "precipitation", "wind_gusts_10m", "relative_humidity_2m"], ["cape", "lifted_index", "precipitation", "wind_gusts_10m", "relative_humidity_2m"], ["cape", "precipitation", "wind_gusts_10m", "relative_humidity_2m"], ["cape", "precipitation"]];
   for (const vars of tries) {
     try {
       for (let a = Date.parse(PREV_START); a < Date.parse(END); a += 365 * DAY) {
         const b = Math.min(a + 364 * DAY, Date.parse(END));
         const q = vars.flatMap(v => [v + "_previous_day1", v + "_previous_day2"]).join(",");
-        const j = await get(`https://previous-runs-api.open-meteo.com/v1/forecast?${base}&start_date=${iso(a)}&end_date=${iso(b)}&hourly=${q}`, "json", 2);
+        const j = await get(`https://previous-runs-api.open-meteo.com/v1/forecast?${base}&start_date=${iso(a)}&end_date=${iso(b)}&hourly=${q}`, "json", 6);
+        if (j && j.error) throw new Error(String(j.reason || "error"));
         const h = j && j.hourly; if (!h) throw new Error("sin hourly");
         for (const L of [1, 2]) h.time.forEach((s, i) => { const o = {}; for (const v of vars) o[v] = h[v + "_previous_day" + L][i]; out[L].set(Date.parse(s + ":00Z"), o); });
         await sleep(1500);
       }
       STORM_VARS = vars; return out;
-    } catch (e) { console.log(`  variables de tormenta [${vars.join(",")}] no disponibles (${e.message.slice(0, 80)})`); out[1].clear(); out[2].clear(); }
+    } catch (e) {
+      console.log(`  variables de tormenta [${vars.join(",")}] fallaron (${e.message.slice(0, 80)})`); out[1].clear(); out[2].clear();
+      if (STORM_VARS || !/HTTP 400|invalid|Cannot|variable/i.test(e.message)) return out; // error de red/límite: no cambiar de variables
+    }
   }
   return out;
 }

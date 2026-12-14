@@ -20,7 +20,7 @@ concurrency:
 jobs:
   entrenar:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,6 +28,13 @@ jobs:
           node-version: 22
       - name: Entrenar y probar
         run: node scripts/ia-train.mjs salida
+      - name: Conservar los modelos anteriores si esta corrida no produjo uno
+        run: |
+          for f in ia-model.json storm-model.json; do
+            if [ ! -s "salida/$f" ]; then
+              curl -sf "https://raw.githubusercontent.com/${{ github.repository }}/ia/$f" -o "salida/$f" && echo "Se conserva el $f anterior" || echo "No había $f anterior"
+            fi
+          done
       - name: Publicar en la rama ia
         run: |
           cd salida
