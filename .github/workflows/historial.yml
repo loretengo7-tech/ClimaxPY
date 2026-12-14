@@ -1,0 +1,49 @@
+# CLIMA PY · historial de estaciones DMH y registro público de aciertos de la IA de tormentas.
+# Rama "hist" (con historial: es un archivo que crece). Gratis en GitHub Actions.
+name: Historial y registro de aciertos
+
+on:
+  schedule:
+    - cron: "37 * * * *"
+  workflow_dispatch: {}
+  push:
+    branches: [claude/clima-py-v9]
+    paths: ["scripts/historial.mjs", ".github/workflows/historial.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: historial
+  cancel-in-progress: false
+
+jobs:
+  archivar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Traer la rama hist (o crearla)
+        run: |
+          if git ls-remote --exit-code --heads origin hist >/dev/null; then
+            git fetch origin hist
+            git worktree add hist origin/hist
+          else
+            git worktree add --detach hist
+            git -C hist checkout --orphan hist
+            git -C hist rm -rf --quiet . || true
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Archivar y verificar
+        run: node scripts/historial.mjs hist
+      - name: Guardar
+        run: |
+          cd hist
+          git config user.name "clima-py-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Historial $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push origin HEAD:hist

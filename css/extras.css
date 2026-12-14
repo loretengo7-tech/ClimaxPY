@@ -209,3 +209,7 @@ a.disabled,button.disabled{opacity:.45;pointer-events:auto;cursor:not-allowed}
 .ia-rb i{position:absolute;left:0;right:0;bottom:0;background:rgba(31,155,209,.35);z-index:0}
 .ia-rb small,.ia-rb b{position:relative;z-index:1}
 .ia-proof{margin:12px 0 8px;padding:10px 12px;border-radius:12px;background:rgba(44,160,44,.12);border:1px solid rgba(44,160,44,.35);font-size:.92rem}
+.ia-storm{display:flex;gap:8px;flex-wrap:wrap}
+.ia-st{flex:1 1 140px;display:flex;flex-direction:column;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}
+.ia-st b{font-size:1.6rem}
+.ia-warn{background:rgba(214,39,40,.16);border-color:rgba(214,39,40,.5)}
