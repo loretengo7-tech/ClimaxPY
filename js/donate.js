@@ -1,6 +1,6 @@
 // APOYÁ CLIMA PY — donaciones voluntarias por transferencia (alias SIPAP). La app es y sigue gratis para todos:
 // donar no cambia lo que ves ni las alertas que recibís. No se procesa ningún pago dentro de la app.
-import { DONATE_ALIAS } from "./centers.js";
+import { DONATE_ALIAS, ANIMAL_DONATE } from "./centers.js?v=2";
 const $ = id => document.getElementById(id);
 const GOALS = {
   precision: { ico: "🎯", name: "Mejorar la precisión", txt: "Estaciones meteorológicas propias en zonas sin cobertura, sensores de lluvia y de rayos, para que el pronóstico de tu zona sea más exacto." },
@@ -30,6 +30,16 @@ function render() {
   $("dnGoalTxt").textContent = GOALS[D.goal].txt;
   $("dnSum").innerHTML = `Vas a aportar <b>${gs(D.amount)}</b> para <b>${GOALS[D.goal].ico} ${GOALS[D.goal].name}</b>`;
   $("dnConcept").textContent = concept();
+  // Refugios de animales: el aporte va DIRECTO a la organización, no al alias de CLIMA PY.
+  const direct = D.goal === "animales" && ANIMAL_DONATE;
+  $("dnMine").hidden = !!direct; $("dnDirect").hidden = !direct;
+}
+function directHtml() {
+  const A = ANIMAL_DONATE; if (!A) return "";
+  return `<b class="dn-h">3 · Doná directo a ${A.org} 🐾</b>
+    <p class="muted small">Tu aporte va <b>directo a la organización</b> (asociación civil sin fines de lucro, <a href="https://www.instagram.com/${A.ig}/" target="_blank" rel="noopener noreferrer">@${A.ig}</a>). CLIMA PY no recibe ni intermedia este dinero. Datos enviados por la organización el ${A.checked}.</p>
+    ${A.items.map(([k, v], i) => `<div class="dn-alias"><div><small>${k}</small><span>${v}</span></div><button class="hp-btn" type="button" data-copy="${i}">Copiar</button></div>`).join("")}
+    <ol class="dn-steps"><li>Elegí cualquiera de las opciones y copiá el dato.</li><li>Antes de confirmar, revisá que el titular sea <b>${A.org}</b>.</li><li>Si querés, avisales por WhatsApp que donaste desde CLIMA PY.</li></ol>`;
 }
 
 function init() {
@@ -42,6 +52,8 @@ function init() {
   $("dnOther").addEventListener("input", () => { const v = parseInt($("dnOther").value.replace(/\D/g, ""), 10); if (v >= 1000) { D.amount = v; render(); } });
   $("dnCopy").addEventListener("click", () => copy(DONATE_ALIAS, $("dnCopy")));
   $("dnCopyC").addEventListener("click", () => copy(concept(), $("dnCopyC")));
+  $("dnDirect").innerHTML = directHtml();
+  $("dnDirect").addEventListener("click", e => { const b = e.target.closest("[data-copy]"); if (b) copy(ANIMAL_DONATE.items[+b.dataset.copy][1].replace(/\s/g, ""), b); });
   render();
 }
 try { init(); } catch (e) { console.warn("CLIMA PY · donaciones", e); }

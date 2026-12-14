@@ -1,7 +1,7 @@
 // ANIMALES — avisos de mascotas perdidas, encontradas o heridas (se arma el mensaje y se envía por WhatsApp
 // al rescatista verificado, o se comparte en grupos), veterinarias cercanas (OpenStreetMap) y consejos según el clima.
 // No guardamos nada en servidores: el mensaje lo envía la persona desde su propio teléfono.
-import { ANIMAL_RESCUE } from "./centers.js";
+import { ANIMAL_RESCUE } from "./centers.js?v=2";
 const $ = id => document.getElementById(id);
 const clean = s => String(s || "").replace(/[\u0000-\u001f\u007f‎‏‪-‮⁦-⁩]/g, " ").replace(/\s+/g, " ").trim().slice(0, 300);
 const A = { place: null, alerts: new Set() };
@@ -43,7 +43,7 @@ function init() {
   if (ANIMAL_RESCUE && ANIMAL_RESCUE.wa) {
     $("anWaRescue").hidden = false;
     $("anWaRescue").textContent = `🐶 Enviar a ${ANIMAL_RESCUE.name}`;
-    $("anRescueInfo").textContent = `${ANIMAL_RESCUE.name}${ANIMAL_RESCUE.note ? " · " + ANIMAL_RESCUE.note : ""} · contacto verificado el ${ANIMAL_RESCUE.checked}. Rescatista voluntario: puede no responder al instante.`;
+    $("anRescueInfo").textContent = `${ANIMAL_RESCUE.name}${ANIMAL_RESCUE.note ? " · " + ANIMAL_RESCUE.note : ""} · contacto verificado el ${ANIMAL_RESCUE.checked}. Rescatan con recursos limitados: puede que no respondan al instante ni puedan ir a todos los casos.`;
   } else $("anRescueInfo").textContent = "Estamos sumando rescatistas verificados. Mientras tanto podés compartir el aviso en grupos de WhatsApp de tu barrio.";
   try { A.place = JSON.parse(localStorage.getItem("climapy:place") || "null"); } catch (_) {}
   if (A.place) $("anZona").value = A.place.name;

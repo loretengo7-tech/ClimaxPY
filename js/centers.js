@@ -65,7 +65,19 @@ export function centersFor(modo, tipo) {
 // Rescate de animales: contacto que recibe los avisos de "perdido / encontrado / herido" por WhatsApp.
 // Vacío hasta que el responsable confirme sus datos (no se publica ningún contacto sin verificar).
 // Formato: { name: "Nombre", wa: "5959XXXXXXXX", checked: "AAAA-MM-DD", note: "zona que cubre" }
-export const ANIMAL_RESCUE = null;
+export const ANIMAL_RESCUE = { name: "Dame Una Pata Paraguay", wa: "595971111939", checked: "2026-12-14", note: "Asunción y Gran Asunción. Ayudan cuando pueden: no siempre hay recursos" };
+
+// Donaciones DIRECTAS a Dame Una Pata Paraguay (asociación sin fines de lucro), datos que la organización envió el 2026-12-14.
+// El dinero va directo a ellos: CLIMA PY no intermedia.
+export const ANIMAL_DONATE = {
+  org: "Dame Una Pata Paraguay", ig: "dameunapatapy", checked: "2026-12-14",
+  items: [
+    ["Alias (RUC)", "80107842-3"],
+    ["Caja de ahorros · Banco Itaú", "720805874"],
+    ["Giros Tigo", "0983 996 112"],
+    ["Billetera Personal", "0971 111 939"]
+  ]
+};
 
 // Donaciones al proyecto (alias SIPAP del responsable de CLIMA PY).
 export const DONATE_ALIAS = "7536053";
