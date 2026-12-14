@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="/css/app.css?v=4">
 <link rel="stylesheet" href="/css/alerts.css?v=1">
 <link rel="stylesheet" href="/css/platform.css?v=3">
-<link rel="stylesheet" href="/css/extras.css?v=8">
+<link rel="stylesheet" href="/css/extras.css?v=9">
 </head>
 <body data-sky="clear" class="is-loading">
 <canvas id="skyfx" aria-hidden="true"></canvas>
@@ -255,6 +255,32 @@
     </div>
   </section>
 
+  <section id="animales" class="section reveal">
+    <div class="section-head"><div><h2>Ayuda para animales</h2><p>Mascotas perdidas, encontradas o heridas · veterinarias · cuidados según el clima</p></div></div>
+    <div class="hp-grid">
+      <div class="card panel">
+        <b>🐾 Avisar de un animal</b>
+        <form class="rs-form" onsubmit="return false">
+          <div class="an-row"><select id="anTipo" aria-label="Tipo de aviso"><option>Mascota perdida</option><option>Animal encontrado</option><option>Animal herido</option><option>Animal en peligro (inundación, calor, abandono)</option></select>
+          <select id="anEsp" aria-label="Animal"><option>Perro</option><option>Gato</option><option>Otro animal</option></select></div>
+          <textarea id="anDesc" rows="3" maxlength="300" placeholder="Color, tamaño, collar, nombre, cómo está… Ej.: perrita marrón mediana, collar rojo, se llama Luna"></textarea>
+          <input id="anZona" maxlength="120" placeholder="Barrio, ciudad o referencia">
+          <input id="anCont" maxlength="80" placeholder="Tu contacto (opcional)">
+        </form>
+        <pre id="anPrev" class="rs-preview"></pre>
+        <div class="rs-act"><a class="btn-primary" id="anWaRescue" target="_blank" rel="noopener noreferrer" hidden>🐶 Enviar al rescatista</a><a class="hp-btn" id="anWaGroup" target="_blank" rel="noopener noreferrer">Compartir por WhatsApp</a><button class="hp-btn" id="anShare" type="button">Compartir…</button></div>
+        <small id="anHint" class="muted"></small>
+        <small id="anRescueInfo" class="muted an-info"></small>
+      </div>
+      <div class="card panel">
+        <b>Cuidados según el clima</b>
+        <div id="anTips" class="an-tips"></div>
+        <button class="btn-primary em-ghost" id="anVets" type="button">🐾 Ver veterinarias cerca</button>
+        <small class="muted an-info">Animal silvestre herido (aves, monos, tortugas…): no lo toques sin protección y avisá a las autoridades ambientales. En emergencia con personas en riesgo, llamá al 911.</small>
+      </div>
+    </div>
+  </section>
+
   <section id="reportes" class="section reveal">
     <div class="section-head"><div><h2>Mapa ciudadano</h2><p>Reportá situaciones de riesgo · eventos confirmados por NASA</p></div></div>
     <div class="hp-grid">
@@ -334,6 +360,24 @@
     <div class="card panel" id="rkBox"><div class="pp-wait"><span class="spinner"></span> Esperando…</div></div>
     <div class="card panel" id="rkZones"><b>¿Qué tan bien acertamos en cada zona?</b><div class="muted small">Cargando…</div></div>
     <div class="card panel" id="rkAlerts"><b>¿Acertaron nuestras alertas?</b><div class="muted small">Cargando…</div></div>
+  </section>
+
+  <section id="apoyar" class="section reveal">
+    <div class="section-head"><div><h2>💙 Apoyá CLIMA PY</h2><p>Aporte voluntario · la app es y sigue gratis para todos</p></div></div>
+    <div class="card panel dn">
+      <b class="dn-h">1 · Elegí a qué va tu aporte</b>
+      <div class="dn-goals" id="dnGoals"></div>
+      <p class="muted small" id="dnGoalTxt"></p>
+      <b class="dn-h">2 · Elegí cuánto</b>
+      <div class="dn-amts" id="dnAmts"></div>
+      <input id="dnOther" class="dn-other" inputmode="numeric" maxlength="12" placeholder="Otro monto (Gs.)">
+      <p class="dn-sum" id="dnSum"></p>
+      <b class="dn-h">3 · Transferí al alias</b>
+      <div class="dn-alias"><div><small>Alias</small><span id="dnAlias"></span></div><button class="btn-primary" id="dnCopy" type="button">📋 Copiar alias</button></div>
+      <div class="dn-alias dn-c"><div><small>Concepto sugerido</small><span id="dnConcept"></span></div><button class="hp-btn" id="dnCopyC" type="button">Copiar</button></div>
+      <ol class="dn-steps"><li>Abrí la app de tu banco o billetera.</li><li>Elegí <b>Transferir → a un alias</b> y pegá el alias.</li><li>Revisá el nombre del titular que te muestra tu banco, poné el monto y el concepto.</li></ol>
+      <small class="muted">Donar es 100 % voluntario: no cambia lo que ves ni las alertas que recibís. CLIMA PY no procesa pagos ni guarda datos bancarios. Acá se va a publicar en qué se usa lo recaudado. ¿Sin plata? También ayudás compartiendo la app.</small>
+    </div>
   </section>
 
   <section id="fuentes" class="section reveal">
@@ -444,7 +488,7 @@
 <script type="module" src="/js/alerts.js?v=4"></script>
 <script type="module" src="/js/precision.js?v=4"></script>
 <script type="module" src="/js/rivers.js?v=1"></script>
-<script type="module" src="/js/help.js?v=8"></script>
+<script type="module" src="/js/help.js?v=9"></script>
 <script type="module" src="/js/reports.js?v=1"></script>
 <script type="module" src="/js/live.js?v=1"></script>
 <script type="module" src="/js/notify.js?v=3"></script>
@@ -462,6 +506,8 @@
 <script type="module" src="/js/stations.js?v=2"></script>
 <script type="module" src="/js/status.js?v=1"></script>
 <script type="module" src="/js/share.js?v=1"></script>
+<script type="module" src="/js/animals.js?v=1"></script>
+<script type="module" src="/js/donate.js?v=1"></script>
 <script nomodule src="/js/legacy.js"></script>
 </body>
 </html>

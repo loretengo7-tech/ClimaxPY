@@ -61,3 +61,11 @@ export function telNumber(raw) {
 export function centersFor(modo, tipo) {
   return CENTERS.filter(c => c.modes.includes(modo) && c.kinds.includes(tipo));
 }
+
+// Rescate de animales: contacto que recibe los avisos de "perdido / encontrado / herido" por WhatsApp.
+// Vacío hasta que el responsable confirme sus datos (no se publica ningún contacto sin verificar).
+// Formato: { name: "Nombre", wa: "5959XXXXXXXX", checked: "AAAA-MM-DD", note: "zona que cubre" }
+export const ANIMAL_RESCUE = null;
+
+// Donaciones al proyecto (alias SIPAP del responsable de CLIMA PY).
+export const DONATE_ALIAS = "7536053";

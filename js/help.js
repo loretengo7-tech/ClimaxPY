@@ -16,7 +16,8 @@ const CATS = {
   fire: { label: "Bomberos", one: "Cuartel de bomberos", q: '["amenity"="fire_station"]', ico: "🚒", g: "bomberos" },
   police: { label: "Comisarías", one: "Comisaría", q: '["amenity"="police"]', ico: "🚓", g: "comisaría" },
   shelter: { label: "Refugios / evacuación", one: "Refugio / punto de evacuación", q: '["social_facility"~"shelter"]', q2: '["emergency"="assembly_point"]', ico: "🏠", g: "refugio" },
-  water: { label: "Agua potable", one: "Punto de agua potable", q: '["amenity"="drinking_water"]', ico: "💧", g: "agua potable" }
+  water: { label: "Agua potable", one: "Punto de agua potable", q: '["amenity"="drinking_water"]', ico: "💧", g: "agua potable" },
+  vet: { label: "Veterinarias", one: "Veterinaria", q: '["amenity"="veterinary"]', ico: "🐾", g: "veterinaria" }
 };
 const POIS_URL = "https://raw.githubusercontent.com/loretengo7-tech/climaxpy/data/pois.json";
 let poisP = null;
@@ -59,7 +60,7 @@ async function overpass(query) {
 async function load() {
   if (!H.place) return;
   const my = ++H.req, cat = CATS[H.cat];
-  let radius = H.cat === "water" || H.cat === "pharmacy" ? 5000 : 20000;
+  let radius = H.cat === "water" || H.cat === "pharmacy" || H.cat === "vet" ? 8000 : 20000;
   const key = "v3" + H.cat + H.place.lat.toFixed(2) + H.place.lon.toFixed(2);
   const st = $("hpState");
   document.querySelectorAll("[data-hcat]").forEach(b => b.classList.toggle("active", b.dataset.hcat === H.cat));
@@ -81,7 +82,7 @@ async function load() {
     try {
       let file = null;
       try { file = await pois(); } catch (_) { /* si el archivo no está, se consulta Overpass */ }
-      if (file) {
+      if (file && file.cats && file.cats[H.cat]) {
         els = fromFile(file, H.cat, radius);
         if (!els.length) { radius = 60000; els = fromFile(file, H.cat, radius); }
         H.fileDate = file.updated;

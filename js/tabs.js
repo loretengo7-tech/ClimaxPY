@@ -5,8 +5,8 @@ const TABS = {
   inicio: [["ahora", "Ahora"], ["horas", "Por hora"], ["dias", "7 días"], ["probabilidad", "Lluvia %"]],
   alertas: [["alertas", "Alertas"], ["rayos", "Rayos"], ["rios", "Ríos"], ["emergencia", "Emergencia"]],
   mapas: [["mapa", "Radar y mapa"], ["estaciones", "Estaciones DMH"], ["espacio", "Satélite 3D"]],
-  ayuda: [["ayuda", "Red Solidaria"], ["reportes", "Reportes"], ["salud", "Salud"], ["escuelas", "Escuelas"], ["campo", "Campo"], ["aire", "Aire"]],
-  mas: [["ranking", "Aciertos"], ["precision", "CLIMA PY+"], ["modelos", "Modelos"], ["fuentes", "Fuentes"], ["compartir", "Compartir"], ["widget", "Widget"], ["envivo", "En vivo"]],
+  ayuda: [["ayuda", "Red Solidaria"], ["animales", "Animales 🐾"], ["reportes", "Reportes"], ["salud", "Salud"], ["escuelas", "Escuelas"], ["campo", "Campo"], ["aire", "Aire"]],
+  mas: [["apoyar", "Apoyar 💙"], ["ranking", "Aciertos"], ["precision", "CLIMA PY+"], ["modelos", "Modelos"], ["fuentes", "Fuentes"], ["compartir", "Compartir"], ["widget", "Widget"], ["envivo", "En vivo"]],
 };
 const TAB_OF = {};
 for (const [t, list] of Object.entries(TABS)) for (const [id] of list) TAB_OF[id] = t;

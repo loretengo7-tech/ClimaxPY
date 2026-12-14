@@ -157,3 +157,29 @@ main [data-tab][hidden]{display:none!important}
 .tab-chips a.active{color:#fff;background:linear-gradient(135deg,#8ae4e933,#79aaff33);border-color:#8ae4e955}
 @media (max-width:640px){.nav.tabs{justify-content:space-around;overflow:visible}.nav.tabs a{flex:1;min-width:0}.tab-chips{top:56px}}
 main.wrap{overflow-x:clip}
+/* v24 · animales y donaciones */
+.an-row{display:flex;gap:8px}.an-row select:first-child{flex:2}.an-row select:last-child{flex:1}
+.an-info{display:block;margin-top:8px}
+a.disabled,button.disabled{opacity:.45;pointer-events:auto;cursor:not-allowed}
+.an-tips{display:flex;flex-direction:column;gap:10px;margin:10px 0 14px}
+.an-tip{padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.an-tip.on{border-color:#ffb36b;background:rgba(255,160,80,.10)}
+.an-tip p{margin:6px 0 0;font-size:13.5px;color:var(--muted);line-height:1.45}
+.an-now{font-size:11px;padding:2px 8px;border-radius:99px;background:#ff8a5c;color:#1a0d05;margin-left:6px;vertical-align:middle}
+.dn .dn-h{display:block;margin:16px 0 8px}.dn .dn-h:first-child{margin-top:0}
+.dn-goals{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.dn-goal{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 8px;border-radius:16px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);font:700 13px/1.25 inherit;cursor:pointer;text-align:center}
+.dn-goal span{font-size:28px}
+.dn-goal.active{border-color:#8ae4e9;background:linear-gradient(135deg,#8ae4e922,#79aaff22);box-shadow:0 0 0 1px #8ae4e9}
+.dn-amts{display:flex;flex-wrap:wrap;gap:8px}
+.dn-amts .chip.active{background:linear-gradient(135deg,#8ae4e9,#79aaff);color:#04101c}
+.dn-other{margin-top:10px;width:100%;background:rgba(3,12,22,.6);border:1px solid var(--line);border-radius:12px;padding:11px 12px;color:var(--text);font-size:16px}
+.dn-sum{margin:12px 0 0;font-size:15px}
+.dn-alias{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-radius:16px;background:rgba(138,228,233,.08);border:1px dashed #8ae4e9}
+.dn-alias small{display:block;color:var(--muted);font-size:12px}
+.dn-alias span{font-size:30px;font-weight:900;letter-spacing:2px}
+.dn-c{margin-top:8px;border-style:solid;border-color:var(--line2);background:rgba(255,255,255,.03)}
+.dn-c span{font-size:15px;letter-spacing:0;font-weight:700}
+.dn-steps{margin:12px 0;padding-left:20px;font-size:14px;line-height:1.6;color:var(--muted)}
+#dnCopy.ok,#dnCopyC.ok{background:#2ecc71;color:#04101c}
+@media (max-width:640px){.dn-goals{grid-template-columns:1fr}.dn-goal{flex-direction:row;justify-content:flex-start;padding:12px 14px}.dn-goal span{font-size:24px}}

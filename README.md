@@ -136,3 +136,8 @@ y un proxy mínimo (solo GET, solo METAR y DMH) en lugar de los rewrites de Netl
 
 - `js/tabs.js`: las secciones se agrupan en 5 pestañas (Inicio, Alertas, Mapas, Ayuda, Más) con accesos rápidos arriba de cada una. Sigue siendo una sola página: cambia al instante, funciona sin conexión y cada sección conserva su link (`#rayos`, `#rios`…). Lo que está oculto no descarga datos hasta abrirse. Si el módulo falla, se ve todo como antes.
 - Mapas Leaflet: no se animan mientras su pestaña está oculta (evita errores con tamaño 0).
+
+## v24 · Animales y donaciones
+
+- **Ayuda para animales** (`js/animals.js`, pestaña Ayuda): aviso de mascota perdida/encontrada/herida que arma el mensaje para WhatsApp (al rescatista verificado en `ANIMAL_RESCUE` de `js/centers.js`, o a grupos), veterinarias cercanas (OpenStreetMap `amenity=veterinary`) y cuidados según el clima, destacando el que coincide con una alerta activa.
+- **Apoyá CLIMA PY** (`js/donate.js`, pestaña Más): tres destinos (precisión, gente afectada, refugios de animales), montos sugeridos u otro monto, alias con botón «Copiar» y concepto sugerido. No procesa pagos.

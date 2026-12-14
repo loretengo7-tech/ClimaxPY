@@ -30,7 +30,7 @@ jobs:
       - name: Bajar y filtrar OpenStreetMap de Paraguay
         run: |
           curl -fsSL --retry 3 -o py.osm.pbf https://download.geofabrik.de/south-america/paraguay-latest.osm.pbf
-          osmium tags-filter py.osm.pbf nwr/amenity=hospital,clinic,doctors,pharmacy,fire_station,police,drinking_water nwr/healthcare=hospital,clinic,centre,doctor,pharmacy nwr/social_facility nwr/emergency=assembly_point -o f.osm.pbf --overwrite
+          osmium tags-filter py.osm.pbf nwr/amenity=hospital,clinic,doctors,pharmacy,fire_station,police,drinking_water,veterinary nwr/healthcare=hospital,clinic,centre,doctor,pharmacy nwr/social_facility nwr/emergency=assembly_point -o f.osm.pbf --overwrite
           osmium export f.osm.pbf -f geojsonseq -a type,id,timestamp -o f.geojsonseq --overwrite
           node scripts/osm-pois.mjs f.geojsonseq pois.json
       - name: Publicar en la rama data

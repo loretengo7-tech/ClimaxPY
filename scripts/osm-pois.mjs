@@ -12,7 +12,8 @@ const CATS = {
   fire: t => t.amenity === "fire_station",
   police: t => t.amenity === "police",
   shelter: t => /shelter/.test(t.social_facility || "") || t.emergency === "assembly_point",
-  water: t => t.amenity === "drinking_water"
+  water: t => t.amenity === "drinking_water",
+  vet: t => t.amenity === "veterinary"
 };
 const out = Object.fromEntries(Object.keys(CATS).map(k => [k, []]));
 const seen = new Set();
