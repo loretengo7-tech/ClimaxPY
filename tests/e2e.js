@@ -98,7 +98,7 @@ async function setup(ctx, opts = {}) {
   await page.screenshot({ path: OUT + '/desktop-hero.png' });
   // Páginas (pestañas): cada una muestra solo su grupo; un link a una sección abre su pestaña.
   const shown = () => page.$$eval('main > section', ss => ss.filter(s => !s.hidden).map(s => s.id).join(','));
-  ok((await shown()) === 'ahora,horas,dias,probabilidad', 'Pestañas · Inicio muestra solo su grupo: ' + await shown());
+  ok((await shown()) === 'ahora,llueve,horas,dias,probabilidad', 'Pestañas · Inicio muestra solo su grupo: ' + await shown());
   await page.click('.tabs a[data-tab="mapas"]'); await page.waitForTimeout(200);
   ok((await shown()) === 'mapa,estaciones,espacio', 'Pestañas · Mapas: ' + await shown());
   await page.evaluate(() => { location.hash = '#rios'; }); await page.waitForTimeout(300);
