@@ -1,45 +1,59 @@
-# CLIMA PY · Video promocional v2 (borrador para aprobar)
+# CLIMA PY · Video promocional v2 (versión 3D, borrador para aprobar)
 
-Formato: 1080x1920, unos 62 s, 30 fps. Estilo "revista": papel crema #F2EADB, tinta azul noche #16203A, naranja señal #FF5A1F y verde agua #1F8A82.
-Tipografías: Fraunces (títulos serif, con cursiva) y Space Grotesk (textos). Transiciones: barrido de "persiana" vertical y círculo que se abre desde el ícono. Capítulos numerados 01/06 a 06/06.
+Formato: 1080x1920, unos 75 s, 30 fps.
+Estilo 3D: escenas hechas con Three.js, con iluminación, sombras suaves y reflejos. Un gatito y un perrito animados en 3D acompañan todo el video: mueven la cola y la cabeza y saltan.
+Paleta nueva: noche violeta #1B1440, amarillo sol #FFC94A, turquesa #2EC4B6, celeste #7FD6FF, rosa #FF7AA8 y crema #FFF6E6.
+Tipografía: Fredoka (títulos redondeados) y Nunito (textos).
+Transiciones: movimientos de cámara 3D (travelling, órbita, zoom a través de la pantalla del celular), en lugar de cortes 2D.
+Posprocesado: bloom (brillo suave), viñeta, grano fino, corrección de color y desenfoque de movimiento leve. Al final hago un control de calidad cuadro por cuadro: sin parpadeos, sin cuadros negros, texto dentro del área segura de TikTok/Reels y audio sin saturar (-14 LUFS).
 
-| Tiempo | Capítulo | En pantalla | Visual |
+| Tiempo | Escena | En pantalla | Visual 3D |
 |---|---|---|---|
-| 0–10 s | 01 Gancho | "Cuando la tormenta llega de golpe…" / "se corta la luz, las calles se llenan de agua y muchos animales quedan afuera, bajo la lluvia." | Fondo azul noche con lluvia en líneas diagonales, texto que entra palabra por palabra |
-| 10–16 s | 02 Solución | "Avisa antes. Ayuda en el momento." | Barrido a papel crema; el ícono gira y se planta |
-| 16–24 s | 03 ¿Llueve ahora? | "¿Llueve ahora en tu zona?" + chips: Estaciones · Rayos · Radar · Vecinos | Captura de la tarjeta de Inicio en un celular |
-| 24–34 s | 03 IA | "Pronóstico IA (experimental)" · "Probabilidad de tormenta para mañana y pasado" · "En pruebas: detectó 102 de 125 días con tormenta. También dio 92 falsas alarmas." · "Pruebas, no garantía." | Captura de la sección IA + barra de 102/125 |
-| 34–41 s | 04 Alarma | "Suena hasta que la apagás" · nota chica: "con la app abierta" | Captura de "Alarma anticipada", onda de sonido animada |
-| 41–47 s | 04 Emergencias | "160 · ANDE: cortes de luz y cables caídos" | Captura de números de emergencia; el 160 se agranda |
-| 47–56 s | 05 Refugios | "Una pata para ellos" · "Tu donación va directo a Dame Una Pata Paraguay" · "Subí tu comprobante y ellos lo confirman" | Diseño amarillo y turquesa con las 4 fotos (img/dup) |
-| 56–62 s | 06 Cierre | Ícono + "Gratis para todos." + "Instalala desde climaxpy.pages.dev" · chico: "Complementa a la DMH y a las autoridades, no los reemplaza." | Fondo naranja, círculo que se abre desde el ícono |
+| 0–7 s | Tormenta | "Cuando la tormenta llega de golpe…" | Noche con lluvia 3D y relámpagos. El gatito y el perrito, mojados, se refugian bajo un paraguas amarillo |
+| 7–13 s | Lo que pasa | "Se corta la luz" · "Las calles se inundan" · "Muchos animales quedan afuera" | Un farol que parpadea y se apaga, charcos que crecen. Los animalitos miran hacia la cámara |
+| 13–19 s | La solución | "CLIMA PY: te avisa antes y te ayuda en el momento" | Un relámpago ilumina la escena y aparece el ícono 3D girando. Sale el sol y la lluvia para |
+| 19–28 s | ¿Llueve ahora? | "¿Llueve ahora en tu zona?" + 4 fichas 3D: Estaciones · Rayos · Radar · Vecinos | Celular 3D con la captura de Inicio. Las fichas orbitan alrededor y el gatito mira el celular |
+| 28–40 s | Pronóstico IA | "Pronóstico IA (experimental)" · "Probabilidad de tormenta para mañana y pasado" · "En pruebas: detectó 102 de 125 días con tormenta" · "También dio 92 falsas alarmas" · "Pruebas, no garantía" | La cámara se acerca a la captura de la IA y aparecen barras 3D con 102/125 |
+| 40–47 s | Alarma | "Suena hasta que la apagás" · nota: "con la app abierta" | Celular vibrando con ondas de sonido 3D; el perrito para las orejas |
+| 47–54 s | Emergencias | "160 · ANDE: cortes de luz y cables caídos" + "y los demás números de emergencia" | El "160" sale de la captura como número 3D grande |
+| 54–66 s | Refugios | "Una pata para ellos" · "Tu donación va directo a Dame Una Pata Paraguay" · "Subís tu comprobante y la organización lo confirma" | Fondo amarillo y turquesa. **Las 4 fotos reales** de img/dup flotan como tarjetas 3D alrededor del celular mientras la voz habla de los rescatados |
+| 66–75 s | Cierre | Ícono 3D + "Gratis para todos" + "climaxpy.pages.dev" · chico: "Complementa a la DMH y a las autoridades, no los reemplaza" | Día soleado con confeti. El gatito y el perrito saltan contentos |
 
-Música: pista suave libre de derechos (piano o lo-fi tranquilo), bajando el volumen debajo de la voz.
+Música: pista suave libre de derechos (piano o lo-fi tranquilo), que arranca tensa en la tormenta y se aclara con la solución. Se agacha debajo de la voz (ducking).
 
 ## Datos de la IA (de `storm-model.json`, rama `ia`, actualizado 2026-12-14)
-Pronóstico a 1 día, prueba solo con estaciones de Paraguay, del 3/5/2025 al 24/8/2025: 125 días con tormenta, 102 acertados, 23 sin aviso, 92 falsas alarmas.
-El modelo se reentrena: si se actualiza antes de renderizar, se vuelven a sacar los números.
+Pronóstico a 1 día, prueba solo con estaciones de Paraguay, del 3/5/2025 al 24/8/2025: 125 días con tormenta, 102 detectados, 23 sin aviso y 92 falsas alarmas. Antes de renderizar vuelvo a sacar los números.
 
-## Texto para ElevenLabs (voz en off, unos 140 palabras)
-Sugerencia: modelo Multilingual v2 o v3, voz cálida en español latino, estabilidad ~50 %, velocidad normal.
-Los "..." y los saltos de línea marcan pausas.
+## Texto para ElevenLabs (unas 190 palabras, ~72 s)
+Sugerencia: Multilingual v2 o v3, voz cálida en español latino, estabilidad ~50 %, velocidad 1.0.
+Los "..." y los saltos de línea marcan pausas. Si dura más de 75 s, subí la velocidad a 1.05.
 
 ```
-Cuando la tormenta llega de golpe... se corta la luz, las calles se llenan de agua...
-y muchos perros y gatos quedan afuera, bajo la lluvia.
+Cuando la tormenta llega de golpe... todo cambia en minutos.
 
-Por eso existe CLIMA PY. Te avisa antes... y te ayuda en el momento.
+Se corta la luz. Las calles se llenan de agua.
+Hay familias que pierden sus cosas...
+y muchos perros y gatos quedan afuera, solos, bajo la lluvia.
 
-¿Llueve ahora en tu zona? La app junta estaciones, rayos, radar y lo que reportan tus vecinos.
+Por eso existe CLIMA PY.
+Te avisa antes... y te ayuda en el momento.
 
-Tiene un pronóstico experimental con inteligencia artificial, que aprendió de años de datos y te dice la probabilidad de tormenta para mañana y pasado.
-Y te muestra, con honestidad, cómo le fue en las pruebas.
+¿Llueve ahora en tu zona?
+La app junta estaciones, rayos, radar... y lo que reportan tus vecinos.
 
-Si hay alerta, la alarma suena hasta que la apagás.
+Tiene un pronóstico experimental con inteligencia artificial, que aprendió de años de datos,
+y te dice la probabilidad de tormenta para mañana y pasado.
+Y te muestra, con honestidad, cómo le fue en las pruebas: aciertos... y también errores.
 
-Y si se corta la luz o ves un cable caído, tenés a mano el ciento sesenta de la ANDE y los demás números de emergencia.
+Si hay una alerta, la alarma suena hasta que la apagás.
 
-También podés ayudar a los animales rescatados: tu donación va directo a Dame Una Pata Paraguay, y podés subir tu comprobante.
+Si se corta la luz o ves un cable caído, tenés a mano el ciento sesenta de la ANDE,
+y los demás números de emergencia.
 
-CLIMA PY. Gratis para todos. Instalala desde climaxpy punto pages punto dev.
+Y si querés dar una mano... podés ayudar a los animales rescatados.
+Tu donación va directo a Dame Una Pata Paraguay,
+y subís tu comprobante para que la organización lo confirme.
+
+CLIMA PY. Gratis para todos.
+Instalala desde climaxpy punto pages punto dev.
 ```
