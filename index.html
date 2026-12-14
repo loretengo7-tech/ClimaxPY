@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="/css/app.css?v=4">
 <link rel="stylesheet" href="/css/alerts.css?v=1">
 <link rel="stylesheet" href="/css/platform.css?v=3">
-<link rel="stylesheet" href="/css/extras.css?v=9">
+<link rel="stylesheet" href="/css/extras.css?v=10">
 </head>
 <body data-sky="clear" class="is-loading">
 <canvas id="skyfx" aria-hidden="true"></canvas>
@@ -115,6 +115,16 @@
         <div class="src"><span>DINAC / DMH (oficial)</span><b id="dmhStatus" data-kind="loading">Consultando…</b></div>
       </div>
     </aside>
+  </section>
+
+  <section id="llueve" class="section reveal">
+    <article class="card rn">
+      <div class="rn-head"><h2>¿Llueve ahora en <span id="rnPlace">tu zona</span>?</h2><button class="btn-small" id="rnRefresh" type="button">↻ Actualizar</button></div>
+      <div id="rnBody" aria-live="polite"><div class="muted small">Cargando…</div></div>
+      <div class="rn-ask"><b>¿Y en tu casa?</b> Contale a tus vecinos (anónimo, dura 1 hora):</div>
+      <div class="rn-btns"><button type="button" data-r="1">🌧️ Sí, llueve</button><button type="button" data-r="2">⛈️ Llueve fuerte</button><button type="button" data-r="0">🌤️ No llueve</button></div>
+      <small class="muted" id="rnMsg">Se guarda solo la zona aproximada (~10 km), nunca tu ubicación exacta ni datos personales.</small>
+    </article>
   </section>
 
   <section id="alertas" class="section reveal">
@@ -507,6 +517,7 @@
 <script type="module" src="/js/status.js?v=1"></script>
 <script type="module" src="/js/share.js?v=1"></script>
 <script type="module" src="/js/animals.js?v=1"></script>
+<script type="module" src="/js/rainnow.js?v=1"></script>
 <script type="module" src="/js/donate.js?v=1"></script>
 <script nomodule src="/js/legacy.js"></script>
 </body>

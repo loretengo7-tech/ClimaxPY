@@ -2,7 +2,7 @@
 // agrupan en 5 pestañas. Cada sección conserva su link (#rayos, #rios…): abrirlo muestra su pestaña y baja hasta ella.
 // Las secciones ocultas no cargan datos hasta que se muestran (usan whenVisible).
 const TABS = {
-  inicio: [["ahora", "Ahora"], ["horas", "Por hora"], ["dias", "7 días"], ["probabilidad", "Lluvia %"]],
+  inicio: [["ahora", "Ahora"], ["llueve", "¿Llueve? 🌧️"], ["horas", "Por hora"], ["dias", "7 días"], ["probabilidad", "Lluvia %"]],
   alertas: [["alertas", "Alertas"], ["rayos", "Rayos"], ["rios", "Ríos"], ["emergencia", "Emergencia"]],
   mapas: [["mapa", "Radar y mapa"], ["estaciones", "Estaciones DMH"], ["espacio", "Satélite 3D"]],
   ayuda: [["ayuda", "Red Solidaria"], ["animales", "Animales 🐾"], ["reportes", "Reportes"], ["salud", "Salud"], ["escuelas", "Escuelas"], ["campo", "Campo"], ["aire", "Aire"]],

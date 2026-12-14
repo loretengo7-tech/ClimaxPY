@@ -183,3 +183,17 @@ a.disabled,button.disabled{opacity:.45;pointer-events:auto;cursor:not-allowed}
 .dn-steps{margin:12px 0;padding-left:20px;font-size:14px;line-height:1.6;color:var(--muted)}
 #dnCopy.ok,#dnCopyC.ok{background:#2ecc71;color:#04101c}
 @media (max-width:640px){.dn-goals{grid-template-columns:1fr}.dn-goal{flex-direction:row;justify-content:flex-start;padding:12px 14px}.dn-goal span{font-size:24px}}
+/* ¿Llueve ahora? */
+.rn-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.rn-head h2{margin:0}
+.rn-v{display:flex;align-items:center;gap:10px;font-size:1.25rem;padding:12px 14px;border-radius:14px;margin:10px 0}
+.rn-ic{font-size:2rem}
+.rn-wet{background:rgba(31,155,209,.18);border:1px solid rgba(31,155,209,.45)}
+.rn-dry{background:rgba(242,193,46,.12);border:1px solid rgba(242,193,46,.35)}
+.rn-mix{background:rgba(150,150,170,.14);border:1px solid rgba(150,150,170,.35)}
+.rn-src{list-style:none;padding:0;margin:0 0 8px;display:grid;gap:6px;font-size:.92rem}
+.rn-k{display:inline-block;min-width:7.2em;font-weight:600}
+.rn-ask{margin-top:12px}
+.rn-btns{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.rn-btns button{flex:1 1 30%;min-width:110px;padding:10px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:inherit;font:inherit;cursor:pointer}
+.rn-btns button:disabled{opacity:.5;cursor:default}

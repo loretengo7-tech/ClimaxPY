@@ -17,7 +17,7 @@ const nearest = (lat, lon) => CITIES.reduce((b, c) => ((c[1] - lat) ** 2 + (c[2]
 
 function cors(req) {
   const o = req.headers.get("Origin");
-  return ORIGINS.includes(o) ? { "Access-Control-Allow-Origin": o, "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", Vary: "Origin" } : {};
+  return ORIGINS.includes(o) ? { "Access-Control-Allow-Origin": o, "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", Vary: "Origin" } : {};
 }
 const json = (req, obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json", ...cors(req) } });
 async function keyOf(endpoint) { return "s:" + [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(endpoint)))].map(b => b.toString(16).padStart(2, "0")).join(""); }
@@ -30,10 +30,44 @@ function validSub(s) {
   } catch { return false; }
 }
 
+// ---------- «¿Llueve ahora?» · reportes anónimos de la gente ----------
+// Se guarda solo: celda de ~11 km (lat/lon redondeadas a 0,1°), hora y tipo (0 no llueve, 1 llueve, 2 llueve fuerte).
+// Sin datos personales: la IP solo se usa, mezclada con un día y resumida (hash), para aceptar 1 reporte cada 10 min.
+// Cada reporte vence a los 60 minutos.
+const cell = (lat, lon) => `${Math.round(lat * 10)}:${Math.round(lon * 10)}`;
+const okCoord = (lat, lon) => Number.isFinite(lat) && Number.isFinite(lon) && lat > -28.5 && lat < -18.5 && lon > -63 && lon < -53.5;
+async function rainPost(req, env, b) {
+  const lat = +b.lat, lon = +b.lon, r = +b.r;
+  if (!okCoord(lat, lon) || ![0, 1, 2].includes(r)) return json(req, { error: "datos inválidos" }, 400);
+  const now = Date.now(), day = new Date(now).toISOString().slice(0, 10);
+  const ip = req.headers.get("CF-Connecting-IP") || "";
+  const h = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip + day + "climapy")))].slice(0, 6).map(x => x.toString(16).padStart(2, "0")).join("");
+  const key = "r:" + cell(lat, lon);
+  let list = []; try { list = JSON.parse((await env.SUBS.get(key)) || "[]"); } catch (_) {}
+  list = list.filter(x => now - x.t < 3600e3);
+  if (list.some(x => x.h === h && now - x.t < 600e3)) return json(req, { ok: true, repeated: true });
+  list.push({ t: now, r, h });
+  await env.SUBS.put(key, JSON.stringify(list.slice(-60)), { expirationTtl: 3700 });
+  return json(req, { ok: true });
+}
+async function rainGet(req, env, url) {
+  const lat = +url.searchParams.get("lat"), lon = +url.searchParams.get("lon");
+  if (!okCoord(lat, lon)) return json(req, { error: "datos inválidos" }, 400);
+  const la = Math.round(lat * 10), lo = Math.round(lon * 10), now = Date.now(), out = [];
+  const keys = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) keys.push([i, j, `r:${la + i}:${lo + j}`]);
+  await Promise.all(keys.map(async ([i, j, k]) => {
+    let list = []; try { list = JSON.parse((await env.SUBS.get(k, { cacheTtl: 60 })) || "[]"); } catch (_) {}
+    for (const x of list) if (now - x.t < 3600e3) out.push({ m: Math.round((now - x.t) / 6e4), r: x.r, near: i === 0 && j === 0 });
+  }));
+  out.sort((a, b) => a.m - b.m);
+  return json(req, { ok: true, reports: out.slice(0, 100) });
+}
+
 async function handle(req, env) {
   const url = new URL(req.url);
   if (req.method === "OPTIONS") return new Response(null, { headers: cors(req) });
   if (!ORIGINS.includes(req.headers.get("Origin") || "")) return json(req, { error: "origen no permitido" }, 403);
+  if (req.method === "GET" && url.pathname === "/lluvia") return rainGet(req, env, url);
   if (req.method !== "POST") return json(req, { error: "método" }, 405);
   const text = await req.text();
   if (text.length > 2000) return json(req, { error: "muy grande" }, 413);
@@ -47,6 +81,7 @@ async function handle(req, env) {
     await env.SUBS.put(await keyOf(s.endpoint), "1", { metadata: { e: s.endpoint, p: s.keys.p256dh, a: s.keys.auth, c: city, t, q } });
     return json(req, { ok: true, city });
   }
+  if (url.pathname === "/lluvia") return rainPost(req, env, b);
   if (url.pathname === "/unsubscribe") {
     if (typeof b.endpoint === "string") await env.SUBS.delete(await keyOf(b.endpoint));
     return json(req, { ok: true });

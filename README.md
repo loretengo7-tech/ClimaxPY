@@ -141,3 +141,6 @@ y un proxy mínimo (solo GET, solo METAR y DMH) en lugar de los rewrites de Netl
 
 - **Ayuda para animales** (`js/animals.js`, pestaña Ayuda): aviso de mascota perdida/encontrada/herida que arma el mensaje para WhatsApp (al rescatista verificado en `ANIMAL_RESCUE` de `js/centers.js`, o a grupos), veterinarias cercanas (OpenStreetMap `amenity=veterinary`) y cuidados según el clima, destacando el que coincide con una alerta activa.
 - **Apoyá CLIMA PY** (`js/donate.js`, pestaña Más): tres destinos (precisión, gente afectada, refugios de animales), montos sugeridos u otro monto, alias con botón «Copiar» y concepto sugerido. No procesa pagos.
+
+## v25 · ¿Llueve ahora en tu zona?
+Tarjeta en Inicio (#llueve) que combina fuentes etiquetadas: estaciones DMH ≤25 km (medido), rayos GOES-19 (satélite), radar RainViewer solo donde hay cobertura (la mayor parte de PY no tiene), Open-Meteo (estimado) y reportes anónimos de usuarios (Worker `/lluvia`, celdas ~11 km, 1 h, sin datos personales; no verificados).
