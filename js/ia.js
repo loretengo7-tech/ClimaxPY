@@ -9,7 +9,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;"
 const num = v => typeof v === "number" && isFinite(v);
 const DAY = 86400e3;
 const km = (a, b, c, d) => { const r = Math.PI / 180, x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
-const hm = t => new Date(t).toLocaleTimeString("es-PY", { hour: "2-digit", minute: "2-digit", timeZone: "America/Asuncion" });
+const hm = t => new Date(t).toLocaleTimeString("es-PY", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "America/Asuncion" });
 const dayName = t => new Date(t).toLocaleDateString("es-PY", { weekday: "short", timeZone: "America/Asuncion" });
 const I = { model: null, place: null, busy: false };
 

@@ -144,3 +144,6 @@ y un proxy mínimo (solo GET, solo METAR y DMH) en lugar de los rewrites de Netl
 
 ## v25 · ¿Llueve ahora en tu zona?
 Tarjeta en Inicio (#llueve) que combina fuentes etiquetadas: estaciones DMH ≤25 km (medido), rayos GOES-19 (satélite), radar RainViewer solo donde hay cobertura (la mayor parte de PY no tiene), Open-Meteo (estimado) y reportes anónimos de usuarios (Worker `/lluvia`, celdas ~11 km, 1 h, sin datos personales; no verificados).
+
+## v27–28 · Pronóstico IA (experimental)
+`scripts/ia-train.mjs` (workflow `ia.yml`, cada lunes) entrena una corrección estadística (MOS, regresión ridge por estación y anticipación 0–2 días) con mediciones de 18 estaciones de Paraguay (NOAA global-hourly, espejo AWS) y pronósticos archivados de Open-Meteo (Historical Forecast y Previous Runs) desde 2022; lluvia: calibración de frecuencias cada 6 h. Prueba con el último 20 % de cada serie, que no se usa para entrenar; los modelos que no mejoran quedan `use:false`. Resultado en la rama `ia` (`ia-model.json`); `js/ia.js` lo aplica al pronóstico actual y lo ajusta con la estación DMH más cercana.
