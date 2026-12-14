@@ -95,7 +95,7 @@ async function notify(a) {
   if (shown.includes(a.key)) return;
   shown = shown.concat(a.key).slice(-100);
   localStorage.setItem(LS + ":seen", JSON.stringify(shown));
-  try { const reg = await navigator.serviceWorker.ready; reg.showNotification(a.title, { body: a.body, icon: "/icon-192.png", tag: a.key, data: { url: "/#alertas" } }); }
+  try { const reg = await navigator.serviceWorker.ready; reg.showNotification(a.title, { body: a.body, icon: "/icon-192.png?v=2", tag: a.key, data: { url: "/#alertas" } }); }
   catch (_) { try { new Notification(a.title, { body: a.body }); } catch (_) {} }
 }
 

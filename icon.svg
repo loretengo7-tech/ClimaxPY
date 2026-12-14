@@ -1,1 +1,55 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8be6ef"/><stop offset="1" stop-color="#669df4"/></linearGradient></defs><rect width="512" height="512" rx="125" fill="#071522"/><circle cx="256" cy="256" r="150" fill="url(#g)"/><g stroke="#082033" stroke-width="23" stroke-linecap="round"><path d="M256 65v45M256 402v45M65 256h45M402 256h45M121 121l32 32M359 359l32 32M391 121l-32 32M153 359l-32 32"/></g><circle cx="256" cy="256" r="83" fill="#082033"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="35%" cy="25%" r="90%">
+      <stop offset="0" stop-color="#1f5fbf"/><stop offset=".55" stop-color="#0b2a5c"/><stop offset="1" stop-color="#050f24"/>
+    </radialGradient>
+    <radialGradient id="sun" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#fff3b0"/><stop offset=".45" stop-color="#ffc83d"/><stop offset="1" stop-color="#ff7a1a"/>
+    </radialGradient>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffb347" stop-opacity=".55"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cloud" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/><stop offset=".7" stop-color="#dbe9ff"/><stop offset="1" stop-color="#a9c4ec"/>
+    </linearGradient>
+    <linearGradient id="bolt" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff7a8"/><stop offset="1" stop-color="#ffb000"/>
+    </linearGradient>
+    <linearGradient id="drop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8fe3ff"/><stop offset="1" stop-color="#2b8cff"/>
+    </linearGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity=".35"/></filter>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <!-- estrellas sutiles -->
+  <g fill="#fff" opacity=".5"><circle cx="92" cy="120" r="2.2"/><circle cx="420" cy="96" r="1.8"/><circle cx="440" cy="300" r="1.6"/><circle cx="70" cy="330" r="1.5"/><circle cx="380" cy="60" r="1.2"/></g>
+  <!-- franja tricolor de Paraguay -->
+  <g opacity=".95">
+    <path d="M-10 432 C 140 380, 372 380, 522 432 L 522 452 C 372 400, 140 400, -10 452 Z" fill="#d52b1e"/>
+    <path d="M-10 452 C 140 400, 372 400, 522 452 L 522 472 C 372 420, 140 420, -10 472 Z" fill="#ffffff"/>
+    <path d="M-10 472 C 140 420, 372 420, 522 472 L 522 492 C 372 440, 140 440, -10 492 Z" fill="#0038a8"/>
+  </g>
+  <!-- sol -->
+  <circle cx="318" cy="178" r="118" fill="url(#halo)"/>
+  <g filter="url(#glow)">
+    <g stroke="#ffc83d" stroke-width="10" stroke-linecap="round" opacity=".9">
+      <line x1="318" y1="78" x2="318" y2="98"/><line x1="388" y1="108" x2="374" y2="122"/><line x1="418" y1="178" x2="398" y2="178"/>
+      <line x1="248" y1="108" x2="262" y2="122"/><line x1="388" y1="248" x2="374" y2="234"/>
+    </g>
+    <circle cx="318" cy="178" r="62" fill="url(#sun)"/>
+  </g>
+  <!-- nube -->
+  <g filter="url(#soft)">
+    <path d="M150 330 h220 a62 62 0 0 0 4 -124 a86 86 0 0 0 -160 -20 a64 64 0 0 0 -64 144 z" fill="url(#cloud)"/>
+    <path d="M168 300 q 40 -10 80 4" stroke="#fff" stroke-width="10" stroke-linecap="round" fill="none" opacity=".7"/>
+  </g>
+  <!-- rayo -->
+  <path filter="url(#glow)" d="M262 300 l-34 66 h34 l-20 58 l66 -84 h-36 l26 -40 z" fill="url(#bolt)" stroke="#fff6c0" stroke-width="3" stroke-linejoin="round"/>
+  <!-- gotas -->
+  <g fill="url(#drop)">
+    <path d="M190 352 q -12 20 0 28 q 12 -8 0 -28 z"/>
+    <path d="M338 352 q -12 20 0 28 q 12 -8 0 -28 z"/>
+    <path d="M370 384 q -10 16 0 23 q 10 -7 0 -23 z"/>
+  </g>
+</svg>
