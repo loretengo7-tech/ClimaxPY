@@ -100,7 +100,7 @@ async function run() {
       `<div class="muted small">La IA de lluvia todavía no superó la prueba de precisión, así que no la mostramos.</div>`;
     // Precisión en la prueba
     const ns = nearSt(p, 0)[0], m = ns ? ns.m : I.model.global[0];
-    const proof = m ? `<div class="ia-proof">📊 <b>Prueba honesta</b> (${esc(I.model.testFrom)} a ${esc(I.model.testTo)}, datos que la IA no vio al entrenar${ns ? `, estación ${esc(ns.s.name)} a ${Math.round(ns.d)} km` : ", todas las estaciones"}):<br>error promedio de temperatura del modelo <b>${m.maeRaw} °C</b> → con IA <b>${m.maeIA} °C</b> (${m.nTest.toLocaleString("es-PY")} comparaciones, mismo día).</div>` : "";
+    const proof = m ? `<div class="ia-proof">📊 <b>Prueba honesta</b> (${esc(m.testFrom)} a ${esc(m.testTo)}, datos que la IA no vio al entrenar${ns ? `, estación ${esc(ns.s.name)} a ${Math.round(ns.d)} km` : ", todas las estaciones"}):<br>error promedio de temperatura del modelo <b>${m.maeRaw} °C</b> → con IA <b>${m.maeIA} °C</b> (${m.nTest.toLocaleString("es-PY")} comparaciones, mismo día).</div>` : "";
     box.innerHTML = `<div class="ia-sum"><div><small>Próximas 24 h · IA</small><b>${Math.round(mx(next24.map(x => x.ia)))}° / ${Math.round(mn(next24.map(x => x.ia)))}°</b></div><div class="muted"><small>Modelo sin corregir</small><b>${Math.round(mx(next24.map(x => x.f)))}° / ${Math.round(mn(next24.map(x => x.f)))}°</b></div></div>
       <div class="ia-sub">🌡️ Temperatura cada 3 h <span class="muted small">(grande: IA · chico: modelo)</span></div><div class="ia-strip">${strip}</div>
       ${rain}${proof}

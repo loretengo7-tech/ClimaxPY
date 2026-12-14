@@ -8,7 +8,7 @@
 //    - Open-Meteo Previous Runs API (pronósticos hechos 1 y 2 días antes) https://open-meteo.com/en/docs/previous-runs-api
 // 3. Por estación y por anticipación, regresión ridge: temp_real ≈ f(pronóstico, hora del día, época del año).
 // 4. Lluvia: calibración de frecuencias (cuántas veces llovió de verdad cuando el modelo decía X mm en 6 h).
-// 5. Prueba honesta: los últimos TEST_DAYS días NO se usan para entrenar; ahí se mide el error antes/después.
+// 5. Prueba honesta: el último 20 % de cada serie NO se usa para entrenar; ahí se mide el error antes/después.
 //    Un modelo que no mejora en la prueba queda marcado use:false y la app no lo usa.
 // Nada se inventa: si una fuente falla, esa estación queda afuera.
 //
@@ -19,7 +19,7 @@ import zlib from "node:zlib";
 
 const OUT = process.argv[2] || "ia-out";
 const MOCK = !!process.env.IA_MOCK;
-const START = "2022-01-01", PREV_START = "2024-01-01", TEST_DAYS = 150;
+const START = "2022-01-01", PREV_START = "2024-01-01";
 const UA = { "User-Agent": "CLIMA-PY-ia/1.0 (GitHub Actions)" };
 const DAY = 86400e3;
 const iso = t => new Date(t).toISOString().slice(0, 10);
@@ -151,14 +151,17 @@ function pairs(o, fmap) {
   for (const [t, fc] of fmap) { const ob = o.get(t); if (ob && num(ob.T)) P.push({ t, f: fc, y: ob.T }); }
   return P.sort((a, b) => a.t - b.t);
 }
-function fitEval(P, cut) {
+// Prueba: el último 20 % (en el tiempo) de cada serie no se usa para entrenar.
+function fitEval(P) {
+  if (P.length < 600) return null;
+  const cut = P[Math.floor(P.length * 0.8)].t;
   const tr = P.filter(p => p.t < cut), te = P.filter(p => p.t >= cut);
   if (tr.length < 400 || te.length < 100) return null;
   const w = ridge(tr.map(p => feats(p.f, p.t)), tr.map(p => p.y));
   const raw = mae(te.map(p => p.f - p.y)), cor = mae(te.map(p => dot(w, feats(p.f, p.t)) - p.y));
   const bias = te.reduce((s, p) => s + p.f - p.y, 0) / te.length;
   const wAll = ridge(P.map(p => feats(p.f, p.t)), P.map(p => p.y)); // modelo final con todos los datos
-  return { w: wAll.map(v => +v.toFixed(5)), nTrain: tr.length, nTest: te.length, maeRaw: r2(raw), maeIA: r2(cor), biasRaw: r2(bias), use: cor < raw - 0.05 };
+  return { w: wAll.map(v => +v.toFixed(5)), nTrain: tr.length, nTest: te.length, maeRaw: r2(raw), maeIA: r2(cor), biasRaw: r2(bias), use: cor < raw - 0.05, testFrom: iso(cut), testTo: iso(P[P.length - 1].t) };
 }
 
 // Lluvia: P(lluvia ≥ 0.5 mm en 6 h | el modelo dijo X mm en esas 6 h)
@@ -174,7 +177,9 @@ function rainRows(o, pmap) {
   }
   return R;
 }
-function rainFit(R, cut) {
+function rainFit(R) {
+  R.sort((a, b) => a.t - b.t); if (R.length < 800) return null;
+  const cut = R[Math.floor(R.length * 0.8)].t;
   const tr = R.filter(r => r.t < cut), te = R.filter(r => r.t >= cut);
   if (tr.length < 500 || te.length < 150 || tr.filter(r => r.y).length < 40) return null;
   const c = BINS.map(() => [0, 0]); for (const r of tr) { const b = bin(r.f); c[b][0] += r.y; c[b][1]++; }
@@ -191,8 +196,7 @@ function rainFit(R, cut) {
 // ---------- principal ----------
 const sts = await stations();
 console.log("Estaciones PY en NOAA:", sts.length, sts.map(s => s.name).join(", "));
-const cut = Date.parse(END) - TEST_DAYS * DAY;
-const result = { updated: new Date().toISOString(), method: "MOS ridge por estación y anticipación (0, 1, 2 días); lluvia: calibración de frecuencias", trainFrom: START, testFrom: iso(cut), testTo: END, stations: [], global: {}, rain: {}, sources: ["NOAA NCEI Global Hourly (ISD)", "Open-Meteo Historical Forecast API", "Open-Meteo Previous Runs API"] };
+const result = { updated: new Date().toISOString(), method: "MOS ridge por estación y anticipación (0, 1, 2 días); lluvia: calibración de frecuencias", trainFrom: START, testSplit: "último 20 % de cada serie", stations: [], global: {}, rain: {}, sources: ["NOAA NCEI Global Hourly (ISD)", "Open-Meteo Historical Forecast API", "Open-Meteo Previous Runs API"] };
 const allP = { 0: [], 1: [], 2: [] }, allR = { 0: [], 1: [], 2: [] };
 for (const st of sts) {
   try {
@@ -205,7 +209,7 @@ for (const st of sts) {
     for (const L of [0, 1, 2]) {
       const P = pairs(o, f[L]); allP[L].push(...P);
       allR[L].push(...rainRows(o, p[L]));
-      const m = fitEval(P, cut); if (m) entry.leads[L] = m;
+      const m = fitEval(P); if (m) entry.leads[L] = m;
     }
     result.stations.push(entry);
     console.log(`- ${st.name}: ${nT} temp, ${nP} lluvia6h ·`, Object.entries(entry.leads).map(([L, m]) => `D${L} ${m.maeRaw}→${m.maeIA} °C`).join(" · "));
@@ -214,8 +218,8 @@ for (const st of sts) {
 for (const L of [0, 1, 2]) {
   // modelo general (todas las estaciones juntas) para lugares lejos de una estación con historial
   allP[L].sort((a, b) => a.t - b.t);
-  const g = fitEval(allP[L], cut); if (g) result.global[L] = g;
-  const r = rainFit(allR[L], cut); if (r) result.rain[L] = r;
+  const g = fitEval(allP[L]); if (g) result.global[L] = g;
+  const r = rainFit(allR[L]); if (r) result.rain[L] = r;
 }
 const all = result.stations.flatMap(s => Object.values(s.leads).filter(m => m.use));
 result.summary = all.length ? { models: all.length, maeRaw: r2(all.reduce((s, m) => s + m.maeRaw * m.nTest, 0) / all.reduce((s, m) => s + m.nTest, 0)), maeIA: r2(all.reduce((s, m) => s + m.maeIA * m.nTest, 0) / all.reduce((s, m) => s + m.nTest, 0)), nTest: all.reduce((s, m) => s + m.nTest, 0) } : null;
