@@ -4,10 +4,15 @@ import { loadScript, loadStyle, whenVisible } from "./loader.js";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const num = v => typeof v === "number" && isFinite(v);
-const S = { list: [], map: null, layer: null, place: null };
+const S = { list: [], ok: [], map: null, layer: null, place: null };
 const TODAY_URL = "https://raw.githubusercontent.com/loretengo7-tech/climaxpy/data/today.json";
 
 function km(a, b, c, d) { const R = Math.PI / 180, x = (d - b) * R * Math.cos((a + c) / 2 * R), y = (c - a) * R; return 6371 * Math.hypot(x, y); }
+// Control de calidad para récords: descarta una estación que difiere >7 °C de la mediana de sus 4 vecinas (sensor con falla).
+function sane(o) {
+  const v = S.list.filter(x => x !== o).sort((a, b) => km(o.lat, o.lon, a.lat, a.lon) - km(o.lat, o.lon, b.lat, b.lon)).slice(0, 4).map(x => x.temp).sort((a, b) => a - b);
+  return v.length < 3 || Math.abs(o.temp - (v[1] + v[2]) / 2) <= 7;
+}
 function color(t) { return t >= 38 ? "#d62728" : t >= 33 ? "#ff7f0e" : t >= 27 ? "#f2c12e" : t >= 20 ? "#2ca02c" : t >= 12 ? "#1f9bd1" : "#6a5acd"; }
 const ago = t => { const m = Math.round((Date.now() - t) / 6e4); return m < 60 ? `hace ${m} min` : `hace ${Math.round(m / 60)} h`; };
 const hm = t => new Date(t).toLocaleTimeString("es-PY", { hour: "2-digit", minute: "2-digit", timeZone: "America/Asuncion" });
@@ -43,7 +48,7 @@ function rainNow() {
 
 async function records() {
   const box = $("stRec");
-  const hot = S.list.reduce((a, b) => (!a || b.temp > a.temp ? b : a), null), cold = S.list.reduce((a, b) => (!a || b.temp < a.temp ? b : a), null);
+  const hot = S.ok.reduce((a, b) => (!a || b.temp > a.temp ? b : a), null), cold = S.ok.reduce((a, b) => (!a || b.temp < a.temp ? b : a), null);
   let html = `<b>Récords</b>`;
   if (hot) html += `<div class="st-rec"><span>🔥 Más calor ahora</span><b>${hot.temp.toFixed(1)} °C</b><small>${esc(hot.name)} · ${hm(hot.t)}</small></div><div class="st-rec"><span>🧊 Más frío ahora</span><b>${cold.temp.toFixed(1)} °C</b><small>${esc(cold.name)} · ${hm(cold.t)}</small></div>`;
   try {
@@ -74,6 +79,7 @@ async function load() {
   st.dataset.kind = "wait"; st.textContent = "Consultando…";
   try {
     S.list = await fetchEmas();
+    S.ok = S.list.filter(sane);
     if (!S.list.length) throw new Error("sin datos recientes");
     st.dataset.kind = "ok"; st.textContent = `${S.list.length} estaciones · ${hm(Math.max(...S.list.map(s => s.t)))}`;
     rainNow(); records();

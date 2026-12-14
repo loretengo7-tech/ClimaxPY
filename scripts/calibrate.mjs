@@ -150,15 +150,31 @@ async function main() {
   const day = new Date((NOW - 3 * 3600) * 1000).toISOString().slice(0, 10);
   let today = rd("today.json", {});
   if (today.day !== day) today = { day, max: null, min: null, n: 0 };
-  for (const o of Object.values(obs)) {
-    if (o.src !== "dmh" || !num(o.temp) || new Date((o.t - 3 * 3600) * 1000).toISOString().slice(0, 10) !== day) continue;
+  // Control de calidad: una estación que difiere más de 7 °C de la mediana de sus 4 vecinas más cercanas
+  // (sensor averiado, dato de prueba) no cuenta para los récords. Ej. real: 2,0 °C en diciembre con vecinas a ~22 °C.
+  const dmh = Object.values(obs).filter(o => o.src === "dmh" && num(o.temp));
+  const near = (a, b) => Math.hypot(a.lat - b.lat, (a.lon - b.lon) * Math.cos(a.lat * Math.PI / 180));
+  const sane = o => {
+    const v = dmh.filter(x => x !== o).sort((a, b) => near(o, a) - near(o, b)).slice(0, 4).map(x => x.temp).sort((a, b) => a - b);
+    return v.length < 3 || Math.abs(o.temp - (v[1] + v[2]) / 2) <= 7;
+  };
+  const ok = dmh.filter(sane);
+  // Un récord guardado antes de este control que quede >10 °C fuera de lo que miden ahora las estaciones válidas, se descarta.
+  if (ok.length) {
+    const lo = Math.min(...ok.map(o => o.temp)), hi = Math.max(...ok.map(o => o.temp));
+    if (today.min && today.min.temp < lo - 10) today.min = null;
+    if (today.max && today.max.temp > hi + 10) today.max = null;
+  }
+  for (const o of ok) {
+    if (new Date((o.t - 3 * 3600) * 1000).toISOString().slice(0, 10) !== day) continue;
     const rec = { temp: o.temp, name: String(o.name).slice(0, 40), id: o.id, t: o.t };
     if (!today.max || o.temp > today.max.temp) today.max = rec;
     if (!today.min || o.temp < today.min.temp) today.min = rec;
     today.n++;
   }
+  today.excluded = dmh.filter(o => !ok.includes(o)).map(o => `${String(o.name).slice(0, 40)} (${o.temp} °C)`);
   today.updated = new Date(NOW * 1000).toISOString();
-  today.note = "Máxima y mínima entre las lecturas horarias de las estaciones automáticas DMH (datos oficiales sin control de calidad posterior).";
+  today.note = "Máxima y mínima entre las lecturas horarias de las estaciones automáticas DMH . Se excluyen lecturas que difieren más de 7 °C de las estaciones vecinas (posible falla del sensor).";
   wr("today.json", today);
   log.push(`pendientes: ${pending.length} · comparaciones totales: ${pairs.length}`);
   if (Object.keys(out.models).length) log.push("MAE por modelo: " + Object.entries(out.models).sort((a, b) => a[1].mae - b[1].mae).map(([id, a]) => `${id} ${a.mae}° (sesgo ${a.bias > 0 ? "+" : ""}${a.bias}°)`).join(" · "));
