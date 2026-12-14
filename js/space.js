@@ -60,6 +60,12 @@ async function startGlobe(host) {
     c.zoomSpeed = 0.6; c.rotateSpeed = 0.5;
     c.target.set(0, 0, 0);
     c.addEventListener("change", () => { if (c.target.lengthSq() > 0) c.target.set(0, 0, 0); });
+    // Celular: con un dedo la página sigue bajando normal (touch-action: pan-y), pero con DOS dedos el gesto
+    // es del globo. Sin esto el navegador tomaba el pellizco como desplazamiento y la página "se iba para abajo".
+    const box = document.getElementById("globeViz");
+    const twoFingers = e => { if (e.touches && e.touches.length > 1 && e.cancelable) e.preventDefault(); };
+    box.addEventListener("touchstart", twoFingers, { passive: false });
+    box.addEventListener("touchmove", twoFingers, { passive: false });
     g.pointOfView({ lat: -20, lng: -58, altitude: 2.2 }, 0);
     setTimeout(() => focusPlace(false), 900);
     // Ajuste de tamaño y pausa cuando no está en pantalla (ahorro de batería en iPhone).
