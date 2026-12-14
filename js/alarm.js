@@ -1,4 +1,5 @@
 // ALARMA DE ALERTAS — sonido de sirena, vibración y mensaje a pantalla completa.
+// · Suena EN BUCLE hasta que la persona la quite (Entendido / Ver alertas / Escuchar).
 // · Suena solo para riesgos de nivel "Peligro" (automáticos) o avisos oficiales de la DMH, una vez por aviso.
 // · Los navegadores solo permiten sonido después de que la persona tocó la página al menos una vez
 //   (regla de iPhone/Android). Por eso el botón "Probar alarma" también la deja habilitada.
@@ -7,7 +8,7 @@
 const $ = id => document.getElementById(id);
 const LS = "climapy:alarm";
 const LS_SEEN = "climapy:alarm:seen";
-const AL = { ctx: null, on: localStorage.getItem(LS) !== "off", queue: [], showing: false };
+const AL = { ctx: null, on: localStorage.getItem(LS) !== "off", queue: [], showing: false, nodes: [], loop: null };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 function unlock() {
@@ -45,7 +46,26 @@ function siren(seconds = 6) {
   out.gain.setValueAtTime(0.0001, t0); out.gain.exponentialRampToValueAtTime(0.4, t0 + 0.3);
   out.gain.setValueAtTime(0.4, end - 0.8); out.gain.exponentialRampToValueAtTime(0.0001, end);
   shaper.connect(lp); lp.connect(out); out.connect(c.destination);
+  AL.nodes.push(out); if (AL.nodes.length > 6) AL.nodes.shift();
   return true;
+}
+
+// Alarma en bucle: la sirena se repite (y el teléfono vibra) hasta que la persona toque "Entendido",
+// "Ver alertas", "Escuchar" o Escape. Un solo bucle a la vez.
+function startLoop() {
+  stopLoop();
+  const ring = () => {
+    if (AL.on) siren(6);
+    if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate([400, 200, 400, 200, 800]);
+  };
+  ring();
+  AL.loop = setInterval(ring, 7000);
+}
+function stopLoop() {
+  if (AL.loop) { clearInterval(AL.loop); AL.loop = null; }
+  for (const n of AL.nodes) { try { n.disconnect(); } catch (_) {} }
+  AL.nodes = [];
+  if (navigator.vibrate) try { navigator.vibrate(0); } catch (_) {}
 }
 
 function seen(key) {
@@ -72,12 +92,12 @@ function show(a) {
   m.classList.toggle("official", a.level >= 3);
   m.hidden = false;
   requestAnimationFrame(() => m.classList.add("open"));
-  if (AL.on) siren();
-  if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate([400, 200, 400, 200, 800]);
+  startLoop();
   m.querySelector(".am-ok").focus();
   AL.current = a;
 }
 function close() {
+  stopLoop();
   const m = $("alarmModal"); m.classList.remove("open");
   setTimeout(() => { m.hidden = true; AL.showing = false; }, 250);
 }
@@ -101,7 +121,7 @@ function init() {
   ["pointerdown", "keydown", "touchend"].forEach(ev => document.addEventListener(ev, unlock, { passive: true }));
   $("alarmModal").querySelector(".am-ok").addEventListener("click", close);
   $("alarmModal").querySelector(".am-go").addEventListener("click", () => { close(); location.hash = "#alertas"; });
-  $("alarmModal").querySelector(".am-say").addEventListener("click", () => document.dispatchEvent(new CustomEvent("climapy:say", { detail: (AL.current && (AL.current.message || AL.current.body)) || "" })));
+  $("alarmModal").querySelector(".am-say").addEventListener("click", () => (stopLoop(), document.dispatchEvent(new CustomEvent("climapy:say", { detail: (AL.current && (AL.current.message || AL.current.body)) || "" }))));
   document.addEventListener("keydown", e => { if (e.key === "Escape" && AL.showing) close(); });
   $("alarmToggle").addEventListener("click", () => { AL.on = !AL.on; localStorage.setItem(LS, AL.on ? "on" : "off"); syncBtn(); });
   $("alarmTest").addEventListener("click", () => { unlock(); setTimeout(() => { if (!siren(6)) $("alarmTest").textContent = "Tu navegador bloqueó el sonido"; }, 60); if (navigator.vibrate) navigator.vibrate([300, 150, 300]); });
