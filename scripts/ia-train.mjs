@@ -250,7 +250,13 @@ for (const st of sts) {
     if (nT < 500) { console.log(`- ${st.name}: pocas mediciones (${nT}), se omite`); continue; }
     if (!st.core) {
       const sv = await stormVars(`latitude=${st.lat}&longitude=${st.lon}&timezone=GMT`);
-      const dd = []; for (const L of [1, 2]) { const x = stormDays(st, o, sv[L]); allS[L].push(...x); dd.push(x.length); }
+      const dd = [];
+      for (const L of [1, 2]) {
+        const x = stormDays(st, o, sv[L]);
+        // Estaciones que nunca reportan tormenta (automáticas sin sensor de rayos/truenos) darían etiquetas falsas de "no hubo": se excluyen.
+        if (x.length && x.filter(d => d.y).length / x.length < 0.02) { if (L === 1) console.log(`  ${st.name}: casi nunca reporta tormentas (${x.filter(d => d.y).length}/${x.length}): se excluye`); dd.push(0); continue; }
+        allS[L].push(...x); dd.push(x.length);
+      }
       console.log(`- ${st.name} (vecina, solo tormentas): ${nT} obs · días D1 ${dd[0]}, tormentas ${allS[1].slice(-dd[0]).filter(x => x.y).length}`);
       continue;
     }
