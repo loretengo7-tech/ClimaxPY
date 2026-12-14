@@ -17,17 +17,34 @@ function unlock() {
   } catch (_) {}
 }
 
-// Sirena de dos tonos (~3 s). Generada con Web Audio: no descarga archivos.
-function siren(seconds = 3.2) {
+// Sirena antiaérea grave y lenta (estilo "Siren Head"): sube, se sostiene y baja, con distorsión.
+// Generada con Web Audio: no descarga archivos ni usa audio de terceros.
+function siren(seconds = 6) {
   unlock();
   const c = AL.ctx; if (!c || c.state !== "running") return false;
-  const t0 = c.currentTime, o = c.createOscillator(), g = c.createGain();
-  o.type = "sawtooth";
-  for (let k = 0; k < seconds / 0.8; k++) { o.frequency.setValueAtTime(700, t0 + k * 0.8); o.frequency.linearRampToValueAtTime(1250, t0 + k * 0.8 + 0.4); o.frequency.linearRampToValueAtTime(700, t0 + k * 0.8 + 0.8); }
-  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.35, t0 + 0.05);
-  g.gain.setValueAtTime(0.35, t0 + seconds - 0.2); g.gain.exponentialRampToValueAtTime(0.0001, t0 + seconds);
-  const f = c.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 2600;
-  o.connect(f); f.connect(g); g.connect(c.destination); o.start(t0); o.stop(t0 + seconds + 0.05);
+  const t0 = c.currentTime, end = t0 + seconds;
+  const out = c.createGain(), shaper = c.createWaveShaper(), lp = c.createBiquadFilter();
+  const curve = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; curve[i] = Math.tanh(3.2 * x); }
+  shaper.curve = curve; lp.type = "lowpass"; lp.frequency.value = 1800;
+  // Envolvente de la sirena: subida lenta, meseta, bajada (se repite si dura más).
+  const rise = Math.min(2.2, seconds * 0.35), hold = Math.max(0.4, seconds - 2 * rise - 0.6), fall = rise;
+  const voices = [[1, "sawtooth", 0.22], [1.006, "square", 0.12], [0.5, "triangle", 0.35]];
+  for (const [mul, type, vol] of voices) {
+    const o = c.createOscillator(), g = c.createGain(); o.type = type;
+    o.frequency.setValueAtTime(110 * mul, t0);
+    o.frequency.exponentialRampToValueAtTime(560 * mul, t0 + rise);
+    o.frequency.setValueAtTime(560 * mul, t0 + rise + hold);
+    o.frequency.linearRampToValueAtTime(545 * mul, t0 + rise + hold * 0.5);
+    o.frequency.exponentialRampToValueAtTime(90 * mul, t0 + rise + hold + fall);
+    g.gain.value = vol; o.connect(g); g.connect(shaper); o.start(t0); o.stop(end + 0.05);
+  }
+  // Leve vibrato, como una sirena mecánica real
+  const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 5.5; lg.gain.value = 0.12;
+  lfo.connect(lg); lg.connect(out.gain); lfo.start(t0); lfo.stop(end);
+  out.gain.setValueAtTime(0.0001, t0); out.gain.exponentialRampToValueAtTime(0.4, t0 + 0.3);
+  out.gain.setValueAtTime(0.4, end - 0.8); out.gain.exponentialRampToValueAtTime(0.0001, end);
+  shaper.connect(lp); lp.connect(out); out.connect(c.destination);
   return true;
 }
 
@@ -87,7 +104,7 @@ function init() {
   $("alarmModal").querySelector(".am-say").addEventListener("click", () => document.dispatchEvent(new CustomEvent("climapy:say", { detail: (AL.current && (AL.current.message || AL.current.body)) || "" })));
   document.addEventListener("keydown", e => { if (e.key === "Escape" && AL.showing) close(); });
   $("alarmToggle").addEventListener("click", () => { AL.on = !AL.on; localStorage.setItem(LS, AL.on ? "on" : "off"); syncBtn(); });
-  $("alarmTest").addEventListener("click", () => { unlock(); setTimeout(() => { if (!siren(2.4)) $("alarmTest").textContent = "Tu navegador bloqueó el sonido"; }, 60); if (navigator.vibrate) navigator.vibrate([300, 150, 300]); });
+  $("alarmTest").addEventListener("click", () => { unlock(); setTimeout(() => { if (!siren(6)) $("alarmTest").textContent = "Tu navegador bloqueó el sonido"; }, 60); if (navigator.vibrate) navigator.vibrate([300, 150, 300]); });
   syncBtn();
   document.addEventListener("climapy:alerts", e => onAlerts(e.detail || []));
 }

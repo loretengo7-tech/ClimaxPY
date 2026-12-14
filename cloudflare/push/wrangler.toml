@@ -1,0 +1,11 @@
+name = "climapy-push"
+main = "worker.mjs"
+compatibility_date = "2024-11-01"
+workers_dev = true
+
+[[kv_namespaces]]
+binding = "SUBS"
+id = "2efedfdbe71947528cec033699ad1bcd"
+
+[triggers]
+crons = ["*/5 * * * *"]

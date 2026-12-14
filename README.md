@@ -106,3 +106,11 @@ DMH (ríos, avisos), aviationweather.gov (METAR) y Overpass no envían CORS. Net
 https://climaxpy.pages.dev — Cloudflare Pages conectado a GitHub (se publica solo en cada push). Alternativa: un Worker gratis que sirve el mismo sitio, con las mismas cabeceras de seguridad
 y un proxy mínimo (solo GET, solo METAR y DMH) en lugar de los rewrites de Netlify. Se genera con:
 `node cloudflare/build-worker.mjs <carpeta-del-sitio> worker.js` y `wrangler deploy`.
+
+## Alarmas Web Push (con la app cerrada)
+- Servidor mínimo: `cloudflare/push/` (Worker `climapy-push`, plan gratis). Guarda en Cloudflare KV solo la dirección
+  técnica de push de cada navegador y su ciudad más cercana (sin cuentas ni datos personales).
+- Cada 5 minutos revisa boletines especiales de la DMH y alertas automáticas de nivel Peligro (mismas reglas que la app)
+  para 16 ciudades, y envía solo lo nuevo. Cifrado RFC 8291 + VAPID, sin dependencias.
+- La clave privada VAPID es un secreto del Worker (`wrangler secret put VAPID_JWK`), nunca en el repositorio.
+- Sirena de la app: sirena antiaérea grave generada con Web Audio (sin archivos de terceros).

@@ -3,8 +3,32 @@
 //   boletín especial oficial de la DMH o un riesgo automático de nivel "Peligro" para tu localidad.
 // · Android/Chrome con la app instalada: además, comprobación periódica en segundo plano (Periodic Background Sync)
 //   cuando el navegador lo permite. iPhone: requiere instalar la app en la pantalla de inicio (iOS 16.4+) y
-//   solo avisa al abrirla o mientras está activa; las push reales necesitan un servidor de envío.
+//   solo avisa al abrirla o mientras está activa. Además: alarmas Web Push reales (con la app cerrada)
+//   enviadas por cloudflare/push/worker.mjs cada 5 minutos.
 const $ = id => document.getElementById(id);
+// Alarmas push (llegan con la app cerrada): servidor mínimo en Cloudflare (cloudflare/push/worker.mjs).
+const PUSH_API = "https://climapy-push.animestudio-ai.workers.dev";
+const VAPID_PUBLIC = "BGn6sih3-UGbPan7l2xDzGgabqwOvfa76gj1ltxfFTS_6GsLaRPQbbeeJMW-uTcxraHY60wIlrY4PkZaAEj-m_c";
+const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+const pushOK = () => "PushManager" in window && "serviceWorker" in navigator;
+function place() { try { return JSON.parse(localStorage.getItem("climapy:place") || "null"); } catch (_) { return null; } }
+async function post(path, body) {
+  const r = await fetch(PUSH_API + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "HTTP " + r.status);
+  return j;
+}
+async function subscribePush() {
+  const reg = await navigator.serviceWorker.ready;
+  const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(VAPID_PUBLIC) });
+  const p = place() || {};
+  const j = await post("/subscribe", { sub: sub.toJSON(), lat: p.lat, lon: p.lon });
+  localStorage.setItem(LS + ":city", j.city);
+  return sub;
+}
+async function unsubscribePush() {
+  try { const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) { await post("/unsubscribe", { endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); } } catch (_) {}
+}
 const LS = "climapy:notify";
 const N = { on: false, seen: new Set() };
 
@@ -12,26 +36,37 @@ function supported() { return "Notification" in window && "serviceWorker" in nav
 
 function sync() {
   const btn = $("ntToggle"), st = $("ntState");
-  if (!supported()) { btn.disabled = true; st.textContent = "Tu navegador no admite notificaciones. En iPhone: Compartir › Agregar a inicio y abrí la app desde allí."; return; }
+  if (!supported() || !pushOK()) { btn.disabled = true; st.textContent = /iPhone|iPad/.test(navigator.userAgent) ? "En iPhone: tocá Compartir › «Agregar a inicio», abrí CLIMA PY desde ese ícono y activá las alarmas ahí (requiere iOS 16.4 o más nuevo)." : "Tu navegador no admite alarmas push. Probá con Chrome o instalá la app."; return; }
   const perm = Notification.permission;
   N.on = perm === "granted" && localStorage.getItem(LS) === "on";
   btn.textContent = N.on ? "Desactivar avisos" : "Activar avisos";
   btn.classList.toggle("active", N.on);
-  st.textContent = perm === "denied" ? "Bloqueaste las notificaciones en los ajustes del navegador." : N.on ? "Activados para tu localidad. No reemplazan los canales oficiales." : "Desactivados.";
+  st.textContent = perm === "denied" ? "Bloqueaste las notificaciones en los ajustes del navegador." : N.on ? `Activadas para ${localStorage.getItem(LS + ":city") || "tu zona"}: te llegan aunque la app esté cerrada (si el teléfono tiene conexión). No reemplazan los canales oficiales.` : "Desactivadas.";
+  $("ntTest").hidden = !N.on;
 }
 
 async function toggle() {
-  if (N.on) { localStorage.setItem(LS, "off"); sync(); return; }
+  const st = $("ntState");
+  if (N.on) { localStorage.setItem(LS, "off"); await unsubscribePush(); sync(); return; }
   const p = await Notification.requestPermission();
   if (p === "granted") {
-    localStorage.setItem(LS, "on");
+    st.textContent = "Activando…";
     try {
-      const reg = await navigator.serviceWorker.ready;
-      if ("periodicSync" in reg) await reg.periodicSync.register("climapy-alerts", { minInterval: 60 * 60e3 }).catch(() => {});
-      reg.showNotification("CLIMA PY", { body: "Avisos activados. Te avisaremos de boletines especiales de la DMH y riesgos altos.", icon: "/icon-192.png", tag: "climapy-on" });
-    } catch (_) {}
+      await subscribePush();
+      localStorage.setItem(LS, "on");
+    } catch (e) { sync(); st.textContent = "No se pudo activar ahora (" + e.message + "). Probá de nuevo en un rato."; return; }
   }
   sync();
+}
+
+async function test() {
+  const st = $("ntState"); st.textContent = "Enviando prueba…";
+  try {
+    const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription();
+    if (!sub) throw new Error("sin suscripción");
+    const j = await post("/test", { sub: sub.toJSON() });
+    st.textContent = j.ok ? "Prueba enviada: en unos segundos debería llegar una notificación (podés cerrar la app para probar)." : "El servicio de push respondió " + j.status + ". Desactivá y activá de nuevo.";
+  } catch (e) { st.textContent = "No se pudo enviar la prueba (" + e.message + ")."; }
 }
 
 async function notify(a) {
@@ -50,6 +85,9 @@ function init() {
   if (!$("ntToggle")) return;
   sync();
   $("ntToggle").addEventListener("click", toggle);
+  $("ntTest").addEventListener("click", test);
+  // Si cambió la ciudad, actualizar la suscripción para recibir las alertas de la zona correcta.
+  document.addEventListener("climapy:place", () => { if (N.on) subscribePush().then(sync).catch(() => {}); });
   document.addEventListener("climapy:alerts", e => e.detail.forEach(notify));
 }
 

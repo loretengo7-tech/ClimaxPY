@@ -1,0 +1,117 @@
+// CLIMA PY · servidor mínimo de alarmas Web Push (Cloudflare Worker, plan gratis).
+// · POST /subscribe y /unsubscribe: guarda/borra la suscripción del navegador en KV (solo la dirección técnica
+//   de push y la ciudad más cercana; ningún dato personal, sin cuentas).
+// · Cada 5 minutos (cron): revisa boletines especiales de la DMH y alertas automáticas de nivel Peligro
+//   (las mismas reglas de la app, js/rules.js) para 16 ciudades, y avisa SOLO lo nuevo.
+// Límite honesto: el aviso llega si el teléfono tiene conexión y las notificaciones permitidas; no hay garantía.
+import { sendPush } from "./webpush.mjs";
+import { evaluate, HOURLY_VARS } from "../../js/rules.js";
+
+const ORIGINS = ["https://climaxpy.pages.dev", "https://climaxpy.netlify.app", "http://localhost:8099"];
+const PUSH_HOSTS = /(^|\.)(fcm\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com|push\.api\.chromium\.org)$/;
+const SITE = "https://climaxpy.pages.dev";
+const CITIES = [
+  ["Asunción", -25.2867, -57.647], ["Ciudad del Este", -25.5097, -54.6111], ["Encarnación", -27.3306, -55.8667],
+  ["Concepción", -23.4064, -57.4344], ["Pedro Juan Caballero", -22.5472, -55.7333], ["Villarrica", -25.7495, -56.4352],
+  ["Coronel Oviedo", -25.4475, -56.4402], ["Pilar", -26.8569, -58.3006], ["San Pedro del Ycuamandiyú", -24.0911, -57.0819],
+  ["Salto del Guairá", -24.0563, -54.3069], ["Caaguazú", -25.4669, -56.0167], ["Filadelfia", -22.3542, -60.0322],
+  ["Mariscal Estigarribia", -22.0333, -60.6167], ["Fuerte Olimpo", -21.0415, -57.8738], ["Ayolas", -27.3986, -56.9028], ["Caazapá", -26.1953, -56.3681]
+];
+const nearest = (lat, lon) => CITIES.reduce((b, c) => ((c[1] - lat) ** 2 + (c[2] - lon) ** 2 < (b[1] - lat) ** 2 + (b[2] - lon) ** 2 ? c : b))[0];
+
+function cors(req) {
+  const o = req.headers.get("Origin");
+  return ORIGINS.includes(o) ? { "Access-Control-Allow-Origin": o, "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", Vary: "Origin" } : {};
+}
+const json = (req, obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json", ...cors(req) } });
+async function keyOf(endpoint) { return "s:" + [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(endpoint)))].map(b => b.toString(16).padStart(2, "0")).join(""); }
+
+function validSub(s) {
+  try {
+    const u = new URL(s.endpoint);
+    return u.protocol === "https:" && PUSH_HOSTS.test(u.hostname) && s.endpoint.length < 800 &&
+      /^[\w-]{80,100}$/.test(s.keys.p256dh) && /^[\w-]{16,30}$/.test(s.keys.auth);
+  } catch { return false; }
+}
+
+async function handle(req, env) {
+  const url = new URL(req.url);
+  if (req.method === "OPTIONS") return new Response(null, { headers: cors(req) });
+  if (!ORIGINS.includes(req.headers.get("Origin") || "")) return json(req, { error: "origen no permitido" }, 403);
+  if (req.method !== "POST") return json(req, { error: "método" }, 405);
+  const text = await req.text();
+  if (text.length > 2000) return json(req, { error: "muy grande" }, 413);
+  let b; try { b = JSON.parse(text); } catch { return json(req, { error: "json" }, 400); }
+  if (url.pathname === "/subscribe") {
+    const s = b.sub;
+    if (!s || !s.keys || !validSub(s)) return json(req, { error: "suscripción inválida" }, 400);
+    const city = CITIES.some(c => c[0] === b.city) ? b.city : nearest(+b.lat || -25.29, +b.lon || -57.65);
+    await env.SUBS.put(await keyOf(s.endpoint), "1", { metadata: { e: s.endpoint, p: s.keys.p256dh, a: s.keys.auth, c: city } });
+    return json(req, { ok: true, city });
+  }
+  if (url.pathname === "/unsubscribe") {
+    if (typeof b.endpoint === "string") await env.SUBS.delete(await keyOf(b.endpoint));
+    return json(req, { ok: true });
+  }
+  if (url.pathname === "/test") { // aviso de prueba solo a esa suscripción, para comprobar que llega
+    const s = b.sub; if (!s || !s.keys || !validSub(s)) return json(req, { error: "suscripción inválida" }, 400);
+    const st = await sendPush(s, { title: "🔔 CLIMA PY · prueba", body: "Las alarmas funcionan en este dispositivo. Así te vamos a avisar.", tag: "test", url: SITE + "/#alertas" }, JSON.parse(env.VAPID_JWK), SITE);
+    return json(req, { ok: st < 300, status: st });
+  }
+  return json(req, { error: "no encontrado" }, 404);
+}
+
+async function get(url) {
+  const r = await fetch(url, { headers: { "User-Agent": "CLIMA-PY-push/1.0" } });
+  if (!r.ok) throw new Error(url.split("?")[0] + " " + r.status);
+  return r.json();
+}
+
+async function check(env) {
+  const now = Date.now();
+  const sent = JSON.parse((await env.SUBS.get("sent")) || "{}");
+  const out = []; // {key, cities|null(=todos), data}
+  try {
+    const pub = await get("https://www.meteorologia.gov.py/wp-json/wp/v2/publish?per_page=10&_fields=id,date,title,link");
+    for (const p of pub) {
+      const t = (p.title && p.title.rendered || "").replace(/&#8211;/g, "–").replace(/&[a-z#0-9]+;/g, " ").trim();
+      if (!/especial|alerta|aviso/i.test(t) || /caacup/i.test(t) || now - Date.parse(p.date + "-03:00") > 12 * 3600e3) continue;
+      const key = "dmh:" + p.id;
+      if (!sent[key]) out.push({ key, cities: null, data: { title: "🔴 AVISO OFICIAL · DMH", body: t, tag: key, url: p.link || SITE + "/#alertas", level: 3 } });
+    }
+  } catch (e) { console.log("DMH:", e.message); }
+  try {
+    const d = await get("https://api.open-meteo.com/v1/forecast?" + new URLSearchParams({
+      latitude: CITIES.map(c => c[1]).join(","), longitude: CITIES.map(c => c[2]).join(","),
+      hourly: HOURLY_VARS, forecast_days: "4", timezone: "auto", timeformat: "unixtime"
+    }));
+    (Array.isArray(d) ? d : [d]).forEach((loc, i) => {
+      for (const a of evaluate(loc, now / 1000, CITIES[i][0]).filter(a => a.level >= 2)) {
+        const key = `auto:${CITIES[i][0]}:${a.id}:${new Date(a.from).toISOString().slice(0, 10)}`;
+        if (!sent[key]) out.push({ key, cities: [CITIES[i][0]], data: { title: "⚠️ " + a.title + " · " + CITIES[i][0], body: a.message + " (Estimación de CLIMA PY, no es aviso oficial.)", tag: key, url: SITE + "/#alertas", level: 2 } });
+      }
+    });
+  } catch (e) { console.log("Open-Meteo:", e.message); }
+  if (!out.length) return { sent: 0 };
+
+  const subs = []; let cursor;
+  do { const l = await env.SUBS.list({ prefix: "s:", cursor }); subs.push(...l.keys); cursor = l.list_complete ? null : l.cursor; } while (cursor);
+  const jwk = JSON.parse(env.VAPID_JWK); let n = 0;
+  for (const k of subs) {
+    const m = k.metadata; if (!m) continue;
+    for (const o of out.filter(o => !o.cities || o.cities.includes(m.c))) {
+      const st = await sendPush({ endpoint: m.e, keys: { p256dh: m.p, auth: m.a } }, o.data, jwk, SITE).catch(() => 0);
+      if (st === 404 || st === 410) { await env.SUBS.delete(k.name); break; }
+      if (st >= 200 && st < 300) n++;
+    }
+  }
+  for (const o of out) sent[o.key] = now;
+  for (const k of Object.keys(sent)) if (now - sent[k] > 10 * 864e5) delete sent[k];
+  await env.SUBS.put("sent", JSON.stringify(sent));
+  return { sent: n, events: out.length, subs: subs.length };
+}
+
+export default {
+  fetch: (req, env) => handle(req, env).catch(e => json(req, { error: "error interno" }, 500)),
+  scheduled: (ev, env, ctx) => ctx.waitUntil(check(env).then(r => console.log(JSON.stringify(r))))
+};
