@@ -33,10 +33,15 @@ function render() {
   // Refugios de animales: el aporte va DIRECTO a la organización, no al alias de CLIMA PY.
   const direct = D.goal === "animales" && ANIMAL_DONATE;
   $("dnMine").hidden = !!direct; $("dnDirect").hidden = !direct;
+  // Con la meta "Refugios de animales" la tarjeta toma los colores de Dame Una Pata Paraguay.
+  const card = $("dnDirect").closest(".dn"); if (card) card.classList.toggle("dup", !!direct);
 }
 function directHtml() {
   const A = ANIMAL_DONATE; if (!A) return "";
-  return `<b class="dn-h">3 · Doná directo a ${A.org} 🐾</b>
+  const pics = (A.photos || []).map(f => `<figure><img src="${f.src}" alt="${f.alt}" loading="lazy"><figcaption>${f.alt}</figcaption></figure>`).join("");
+  return `<div class="dup-hero" aria-hidden="true"><svg viewBox="0 0 64 64" class="dup-paw"><g fill="currentColor"><ellipse cx="32" cy="42" rx="14" ry="12"/><ellipse cx="14" cy="26" rx="6" ry="8"/><ellipse cx="26" cy="16" rx="6" ry="8"/><ellipse cx="40" cy="16" rx="6" ry="8"/><ellipse cx="52" cy="26" rx="6" ry="8"/></g></svg><span>¡Dame una pata!</span></div>
+    ${pics ? `<div class="dup-pics">${pics}</div>` : ""}
+    <b class="dn-h">3 · Doná directo a ${A.org} 🐾</b>
     <p class="muted small">Tu aporte va <b>directo a la organización</b> (asociación civil sin fines de lucro, <a href="https://www.instagram.com/${A.ig}/" target="_blank" rel="noopener noreferrer">@${A.ig}</a>). CLIMA PY no recibe ni intermedia este dinero. Datos enviados por la organización el ${A.checked}.</p>
     ${A.items.map(([k, v], i) => `<div class="dn-alias"><div><small>${k}</small><span>${v}</span></div><button class="hp-btn" type="button" data-copy="${i}">Copiar</button></div>`).join("")}
     <ol class="dn-steps"><li>Elegí cualquiera de las opciones y copiá el dato.</li><li>Antes de confirmar, revisá que el titular sea <b>${A.org}</b>.</li><li>Si querés, avisales por WhatsApp que donaste desde CLIMA PY.</li></ol>`;

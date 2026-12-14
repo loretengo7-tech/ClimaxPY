@@ -71,6 +71,7 @@ export const ANIMAL_RESCUE = { name: "Dame Una Pata Paraguay", wa: "595971111939
 // El dinero va directo a ellos: CLIMA PY no intermedia.
 export const ANIMAL_DONATE = {
   org: "Dame Una Pata Paraguay", ig: "dameunapatapy", checked: "2026-12-14",
+  photos: [], // fotos que la organización autorice: { src: "/img/dup/1.jpg", alt: "descripción" }
   items: [
     ["Alias (RUC)", "80107842-3"],
     ["Caja de ahorros · Banco Itaú", "720805874"],

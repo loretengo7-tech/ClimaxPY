@@ -213,3 +213,27 @@ a.disabled,button.disabled{opacity:.45;pointer-events:auto;cursor:not-allowed}
 .ia-st{flex:1 1 140px;display:flex;flex-direction:column;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}
 .ia-st b{font-size:1.6rem}
 .ia-warn{background:rgba(214,39,40,.16);border-color:rgba(214,39,40,.5)}
+/* Tema "Dame Una Pata" (meta Refugios de animales): amarillo, turquesa, coral y bordó */
+.dn.dup{background:radial-gradient(120% 80% at 100% 0,#1fbfc6 0 18%,transparent 18.5%),radial-gradient(90% 60% at 0 100%,#ef5b5b 0 14%,transparent 14.5%),linear-gradient(160deg,#ffcf2e,#f9b912);color:#5a1730;border-color:#f3a50f;transition:background .4s,color .4s}
+.dn.dup .muted,.dn.dup small,.dn.dup .dn-steps{color:#6e2a43}
+.dn.dup a{color:#6b1f3a;font-weight:800}
+.dn.dup .dn-h{color:#5a1730;font-weight:900;letter-spacing:.2px}
+.dn.dup .dn-goal{background:#fff7d6;border-color:#f3a50f;color:#5a1730}
+.dn.dup .dn-goal.active{background:#ef5b5b;border-color:#c83e45;color:#fff;box-shadow:0 6px 0 #c83e45}
+.dn.dup .chip{background:#fff7d6;color:#5a1730;border-color:#f3a50f}
+.dn.dup .dn-amts .chip.active{background:#1fbfc6;color:#fff}
+.dn.dup .dn-other{background:#fffbe9;color:#5a1730;border-color:#f3a50f}
+.dn.dup .dn-other::placeholder{color:#a0707f}
+.dn.dup .dn-alias{background:#fff;border:2px dashed #ef5b5b;box-shadow:0 4px 0 #f3a50f}
+.dn.dup .dn-alias small{color:#a04a5c}
+.dn.dup .dn-alias span{color:#5a1730}
+.dn.dup .hp-btn{background:#1fbfc6;color:#fff;border-color:#139aa0;font-weight:800}
+.dup-hero{display:flex;align-items:center;gap:12px;margin:14px 0 4px;padding:14px 16px;border-radius:20px;background:#fff;color:#ef5b5b;box-shadow:0 5px 0 #f3a50f}
+.dup-hero span{font:900 26px/1.1 inherit;color:#5a1730;transform:rotate(-2deg)}
+.dup-paw{width:46px;height:46px;animation:dupWave 2.4s ease-in-out infinite;transform-origin:50% 80%}
+@keyframes dupWave{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(12deg)}}
+@media (prefers-reduced-motion:reduce){.dup-paw{animation:none}}
+.dup-pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin:12px 0}
+.dup-pics figure{margin:0;background:#fff;border-radius:16px;padding:6px;box-shadow:0 4px 0 #f3a50f}
+.dup-pics img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;display:block}
+.dup-pics figcaption{font-size:12px;color:#5a1730;padding:4px 2px 0}
