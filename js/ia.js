@@ -1,0 +1,122 @@
+// CLIMA PY · "Pronóstico IA" (experimental).
+// Aplica la corrección aprendida por scripts/ia-train.mjs (años de pronósticos vs. mediciones reales de NOAA)
+// al pronóstico actual de Open-Meteo, y la ajusta con la medición más reciente de una estación DMH cercana.
+// Muestra siempre lado a lado el modelo original y la IA, y cuánto mejoró la IA en una prueba con datos que no vio.
+// Si algo falla, la sección lo dice y el resto de la app sigue igual.
+const MODEL_URL = "https://raw.githubusercontent.com/loretengo7-tech/ClimaxPY/ia/ia-model.json";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const num = v => typeof v === "number" && isFinite(v);
+const DAY = 86400e3;
+const km = (a, b, c, d) => { const r = Math.PI / 180, x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
+const hm = t => new Date(t).toLocaleTimeString("es-PY", { hour: "2-digit", minute: "2-digit", timeZone: "America/Asuncion" });
+const dayName = t => new Date(t).toLocaleDateString("es-PY", { weekday: "short", timeZone: "America/Asuncion" });
+const I = { model: null, place: null, busy: false };
+
+// Mismas variables que en el entrenamiento (scripts/ia-train.mjs → feats)
+function feats(fc, t) {
+  const h = new Date(t).getUTCHours() / 24 * 2 * Math.PI;
+  const d = ((t - Date.UTC(new Date(t).getUTCFullYear(), 0, 1)) / DAY) / 365.25 * 2 * Math.PI;
+  return [1, fc, Math.sin(h), Math.cos(h), Math.sin(2 * h), Math.cos(2 * h), Math.sin(d), Math.cos(d), fc * Math.sin(h) / 30, fc * Math.cos(h) / 30];
+}
+const dot = (w, x) => w.reduce((s, v, i) => s + v * x[i], 0);
+
+async function getJSON(url, ms = 15000) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
+  try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw new Error("HTTP " + r.status); return await r.json(); }
+  finally { clearTimeout(t); }
+}
+
+// Estaciones con historial cercanas (hasta 3, ≤250 km) que mejoraron en la prueba para esa anticipación.
+function nearSt(p, L) {
+  return I.model.stations.map(s => ({ s, d: km(p.lat, p.lon, s.lat, s.lon), m: s.leads[L] }))
+    .filter(x => x.m && x.m.use && x.d <= 250).sort((a, b) => a.d - b.d).slice(0, 3);
+}
+function correct(p, f, t, L) {
+  const near = nearSt(p, L);
+  if (near.length) {
+    let sw = 0, sd = 0;
+    for (const x of near) { const w = 1 / (x.d + 20) ** 2; sw += w; sd += w * (dot(x.m.w, feats(f, t)) - f); }
+    return f + sd / sw;
+  }
+  const g = I.model.global[L];
+  return g && g.use ? dot(g.w, feats(f, t)) : null;
+}
+
+async function liveOffset(p, hourly) {
+  // Medición actual de la estación DMH más cercana (≤25 km, <90 min): cuánto se equivoca ahora la IA.
+  try {
+    const d = await getJSON("/proxy/dmh/emas", 20000); let best = null;
+    for (const e of Object.values(d.estaciones || {})) {
+      const m = e.metadatos || {}, o = e.ultima_observacion || {};
+      const t = Date.parse((o.fecha && o.fecha.utc || "").replace("+0000", "Z")), T = o.temperatura_aire && o.temperatura_aire.valor;
+      if (!t || Date.now() - t > 90 * 6e4 || !num(T) || T < -15 || T > 50 || !num(m.latitud)) continue;
+      const dk = km(p.lat, p.lon, m.latitud, m.longitud);
+      if (dk <= 25 && (!best || dk < best.d)) best = { name: m.ciudad || m.nombre || "Estación DMH", d: dk, t, T };
+    }
+    if (!best) return null;
+    const hh = Math.floor(best.t / 3600e3) * 3600e3, i = hourly.findIndex(x => x.t === hh);
+    if (i < 0 || !num(hourly[i].ia)) return null;
+    const off = best.T - hourly[i].ia;
+    return Math.abs(off) > 8 ? null : { ...best, off }; // diferencias enormes: probablemente error de la estación
+  } catch (_) { return null; }
+}
+
+function rainP(sum, L) {
+  const r = I.model.rain && I.model.rain[L]; if (!r || !r.use) return null;
+  let i = 0; while (i + 1 < r.bins.length && sum >= r.bins[i + 1]) i++;
+  return r.p[i];
+}
+
+async function run() {
+  const p = I.place, box = $("iaBody"); if (!p || !box || I.busy) return;
+  I.busy = true; $("iaPlace").textContent = p.name || "tu zona";
+  box.innerHTML = `<div class="muted small">La IA está calculando…</div>`;
+  try {
+    if (!I.model) I.model = await getJSON(MODEL_URL + "?t=" + Math.floor(Date.now() / 36e5));
+    if (!I.model.stations || !I.model.stations.length) throw new Error("modelo vacío");
+    const fc = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&hourly=temperature_2m,precipitation&forecast_days=3&past_days=1&timezone=GMT`);
+    const now = Date.now(), H = fc.hourly;
+    let hourly = H.time.map((s, i) => ({ t: Date.parse(s + ":00Z"), f: H.temperature_2m[i], pr: H.precipitation[i] })).filter(x => num(x.f));
+    hourly.forEach(x => { const L = Math.max(0, Math.min(2, Math.floor((x.t - now) / DAY))); x.L = L; x.ia = correct(p, x.f, x.t, L); });
+    if (!hourly.some(x => num(x.ia))) throw new Error("sin corrección aplicable");
+    const live = await liveOffset(p, hourly);
+    if (live) hourly.forEach(x => { if (num(x.ia) && x.t >= now - 3600e3) x.ia += live.off * Math.exp(-Math.max(0, x.t - now) / (3 * 3600e3)); });
+    const fut = hourly.filter(x => x.t >= now - 3600e3);
+    const next24 = fut.filter(x => x.t < now + DAY && num(x.ia));
+    const mx = a => Math.max(...a), mn = a => Math.min(...a);
+    const strip = fut.filter((x, i) => i % 3 === 0 && x.t < now + 36 * 3600e3 && num(x.ia)).map(x =>
+      `<div class="ia-h"><small>${hm(x.t)}</small><b>${Math.round(x.ia)}°</b><span class="muted" title="Modelo sin corregir">${Math.round(x.f)}°</span></div>`).join("");
+    // Lluvia en bloques de 6 h (horas UTC 0/6/12/18, como en el entrenamiento)
+    const blocks = [];
+    for (const x of fut) {
+      const end = x.t + 6 * 3600e3;
+      if (new Date(end).getUTCHours() % 6 || end > now + 48 * 3600e3) continue;
+      const w = hourly.filter(y => y.t > x.t && y.t <= end + 0), s = w.reduce((a, y) => a + (y.pr || 0), 0);
+      const pr = rainP(s, x.L); if (pr !== null) blocks.push({ a: x.t, b: end, p: pr, s });
+    }
+    const rain = blocks.length ? `<div class="ia-sub">🌧️ Probabilidad de lluvia (≥0,5 mm) según la IA</div><div class="ia-rain">${blocks.slice(0, 8).map(b =>
+      `<div class="ia-rb"><small>${dayName(b.a + 3600e3)} ${hm(b.a + 3600e3).slice(0, 2)}–${hm(b.b).slice(0, 2)} h</small><b>${Math.round(b.p * 100)}%</b><i style="height:${Math.round(b.p * 100)}%"></i></div>`).join("")}</div>` :
+      `<div class="muted small">La IA de lluvia todavía no superó la prueba de precisión, así que no la mostramos.</div>`;
+    // Precisión en la prueba
+    const ns = nearSt(p, 0)[0], m = ns ? ns.m : I.model.global[0];
+    const proof = m ? `<div class="ia-proof">📊 <b>Prueba honesta</b> (${esc(I.model.testFrom)} a ${esc(I.model.testTo)}, datos que la IA no vio al entrenar${ns ? `, estación ${esc(ns.s.name)} a ${Math.round(ns.d)} km` : ", todas las estaciones"}):<br>error promedio de temperatura del modelo <b>${m.maeRaw} °C</b> → con IA <b>${m.maeIA} °C</b> (${m.nTest.toLocaleString("es-PY")} comparaciones, mismo día).</div>` : "";
+    box.innerHTML = `<div class="ia-sum"><div><small>Próximas 24 h · IA</small><b>${Math.round(mx(next24.map(x => x.ia)))}° / ${Math.round(mn(next24.map(x => x.ia)))}°</b></div><div class="muted"><small>Modelo sin corregir</small><b>${Math.round(mx(next24.map(x => x.f)))}° / ${Math.round(mn(next24.map(x => x.f)))}°</b></div></div>
+      <div class="ia-sub">🌡️ Temperatura cada 3 h <span class="muted small">(grande: IA · chico: modelo)</span></div><div class="ia-strip">${strip}</div>
+      ${rain}${proof}
+      <small class="muted">${live ? `Ajustada ahora con la medición de ${esc(live.name)} (${live.T.toFixed(1)} °C, ${hm(live.t)}). ` : ""}Entrenada con ${I.model.stations.length} estaciones de NOAA y pronósticos archivados de Open-Meteo desde ${esc(I.model.trainFrom.slice(0, 4))}; se reentrena cada semana (última: ${new Date(I.model.updated).toLocaleDateString("es-PY")}). Es una corrección estadística experimental, no un pronóstico oficial: ante alertas, seguí a la DMH.</small>`;
+  } catch (e) {
+    box.innerHTML = `<div class="muted small">El Pronóstico IA no está disponible ahora (${esc(e.message || "error")}). El resto de la app funciona normal.</div>`;
+  }
+  I.busy = false;
+}
+
+function init() {
+  if (!$("iaBody")) return;
+  try { I.place = JSON.parse(localStorage.getItem("climapy:place") || "null"); } catch (_) {}
+  if (!I.place) I.place = { name: "Asunción", lat: -25.2867, lon: -57.647 };
+  document.addEventListener("climapy:place", e => { if (e.detail && num(e.detail.lat)) { I.place = e.detail; I.busy = false; run(); } });
+  run();
+  setInterval(() => { if (!document.hidden) { I.busy = false; run(); } }, 30 * 6e4);
+}
+try { init(); } catch (_) {}

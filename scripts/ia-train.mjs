@@ -67,7 +67,9 @@ async function obs(st) {
     else {
       const gz = await get(`https://www.ncei.noaa.gov/pub/data/noaa/isd-lite/${y}/${st.id}-${y}.gz`, "buf");
       if (!gz) continue;
-      txt = zlib.gunzipSync(gz).toString();
+      // A veces el servidor ya lo entrega descomprimido (o devuelve una página HTML de error).
+      txt = gz[0] === 0x1f && gz[1] === 0x8b ? zlib.gunzipSync(gz).toString() : gz.toString();
+      if (!/^\s*\d{4}\s/.test(txt)) { console.log(`  ${st.name} ${y}: respuesta inesperada (${txt.slice(0, 60).replace(/\s+/g, " ")})`); continue; }
     }
     for (const l of txt.split("\n")) {
       const f = l.trim().split(/\s+/).map(Number); if (f.length < 12) continue;

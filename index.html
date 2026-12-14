@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="/css/app.css?v=4">
 <link rel="stylesheet" href="/css/alerts.css?v=1">
 <link rel="stylesheet" href="/css/platform.css?v=3">
-<link rel="stylesheet" href="/css/extras.css?v=10">
+<link rel="stylesheet" href="/css/extras.css?v=11">
 </head>
 <body data-sky="clear" class="is-loading">
 <canvas id="skyfx" aria-hidden="true"></canvas>
@@ -124,6 +124,14 @@
       <div class="rn-ask"><b>¿Y en tu casa?</b> Contale a tus vecinos (anónimo, dura 1 hora):</div>
       <div class="rn-btns"><button type="button" data-r="1">🌧️ Sí, llueve</button><button type="button" data-r="2">⛈️ Llueve fuerte</button><button type="button" data-r="0">🌤️ No llueve</button></div>
       <small class="muted" id="rnMsg">Se guarda solo la zona aproximada (~10 km), nunca tu ubicación exacta ni datos personales.</small>
+    </article>
+  </section>
+
+  <section id="ia" class="section reveal">
+    <article class="card ia">
+      <h2>🤖 Pronóstico IA <span class="tag">experimental</span></h2>
+      <p class="muted small">Para <b id="iaPlace">tu zona</b>: una IA que aprendió de años de errores del modelo comparados con mediciones reales en Paraguay, y lo corrige.</p>
+      <div id="iaBody" aria-live="polite"><div class="muted small">Cargando…</div></div>
     </article>
   </section>
 
@@ -518,6 +526,7 @@
 <script type="module" src="/js/share.js?v=1"></script>
 <script type="module" src="/js/animals.js?v=1"></script>
 <script type="module" src="/js/rainnow.js?v=1"></script>
+<script type="module" src="/js/ia.js?v=1"></script>
 <script type="module" src="/js/donate.js?v=1"></script>
 <script nomodule src="/js/legacy.js"></script>
 </body>
