@@ -31,7 +31,7 @@ function pois() {
 }
 function fromFile(j, cat, rad) {
   const rows = (j.cats && j.cats[cat]) || [];
-  return rows.map(r => ({ lat: r[0], lon: r[1], ts: r[8] || null, id: r[9],
+  return rows.map(r => ({ lat: r[0], lon: r[1], ts: /^\d{9,}$/.test(r[8]) ? r[8] * 1000 : r[8] || null, id: r[9],
     t: { name: r[2] || undefined, phone: r[3] || undefined, "addr:street": r[4] || undefined, opening_hours: r[5] || undefined, emergency: r[6] ? "yes" : undefined, "contact:whatsapp": r[7] || undefined } }))
     .filter(e => km(H.place.lat, H.place.lon, e.lat, e.lon) * 1000 <= rad);
 }

@@ -41,7 +41,7 @@ for await (let line of rl) {
     seen.add(id);
     out[k].push([r6(c[0]), r6(c[1]), cut(t.name), cut(t.phone || t["contact:phone"] || t["emergency:phone"], 40),
       cut([t["addr:street"], t["addr:housenumber"], t["addr:city"]].filter(Boolean).join(" ")), cut(t.opening_hours, 60),
-      t.emergency === "yes" ? 1 : 0, cut(t["contact:whatsapp"] || t.whatsapp, 30), t["@timestamp"] ? String(t["@timestamp"]).slice(0, 10) : "", id]);
+      t.emergency === "yes" ? 1 : 0, cut(t["contact:whatsapp"] || t.whatsapp, 30), t["@timestamp"] ? new Date(/^\d+$/.test(String(t["@timestamp"])) ? t["@timestamp"] * 1000 : t["@timestamp"]).toISOString().slice(0, 10) : "", id]);
     break;
   }
 }
