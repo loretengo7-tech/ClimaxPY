@@ -73,10 +73,10 @@ export const ANIMAL_DONATE = {
   org: "Dame Una Pata Paraguay", ig: "dameunapatapy", checked: "2026-12-14", wa: "595971111939",
   // Fotos autorizadas por la organización (2026-12-14).
   photos: [
-    { src: "/img/dup/1.jpg", alt: "Rescatado, bañado y listo para un hogar" },
-    { src: "/img/dup/2.jpg", alt: "Gatito rescatado buscando familia" },
-    { src: "/img/dup/3.jpg", alt: "Recién rescatado: así llegan muchos" },
-    { src: "/img/dup/4.jpg", alt: "En tratamiento por una herida en la pata" }
+    { src: "/img/dup/1.jpg?v=2", alt: "Rescatado, bañado y listo para un hogar" },
+    { src: "/img/dup/2.jpg?v=2", alt: "Gatito rescatado buscando familia" },
+    { src: "/img/dup/3.jpg?v=2", alt: "Recién rescatado: así llegan muchos" },
+    { src: "/img/dup/4.jpg?v=2", alt: "En tratamiento por una herida en la pata" }
   ],
   items: [
     ["Alias (RUC)", "80107842-3"],

@@ -1,6 +1,6 @@
 // APOYÁ CLIMA PY — donaciones voluntarias por transferencia (alias SIPAP). La app es y sigue gratis para todos:
 // donar no cambia lo que ves ni las alertas que recibís. No se procesa ningún pago dentro de la app.
-import { DONATE_ALIAS, ANIMAL_DONATE, DONATE_WA } from "./centers.js?v=4";
+import { DONATE_ALIAS, ANIMAL_DONATE, DONATE_WA } from "./centers.js?v=5";
 const $ = id => document.getElementById(id);
 const GOALS = {
   precision: { ico: "🎯", name: "Mejorar la precisión", txt: "Estaciones meteorológicas propias en zonas sin cobertura, sensores de lluvia y de rayos, para que el pronóstico de tu zona sea más exacto." },
@@ -39,7 +39,7 @@ function render() {
 }
 function directHtml() {
   const A = ANIMAL_DONATE; if (!A) return "";
-  const pics = (A.photos || []).map(f => `<figure><img src="${f.src}" alt="${f.alt}" loading="lazy"><figcaption>${f.alt}</figcaption></figure>`).join("");
+  const pics = (A.photos || []).map(f => `<figure><img src="${f.src}" alt="${f.alt}" decoding="async"><figcaption>${f.alt}</figcaption></figure>`).join("");
   return `<div class="dup-hero" aria-hidden="true"><svg viewBox="0 0 64 64" class="dup-paw"><g fill="currentColor"><ellipse cx="32" cy="42" rx="14" ry="12"/><ellipse cx="14" cy="26" rx="6" ry="8"/><ellipse cx="26" cy="16" rx="6" ry="8"/><ellipse cx="40" cy="16" rx="6" ry="8"/><ellipse cx="52" cy="26" rx="6" ry="8"/></g></svg><span>¡Dame una pata!</span></div>
     ${pics ? `<div class="dup-pics">${pics}</div>` : ""}
     <b class="dn-h">3 · Doná directo a ${A.org} 🐾</b>
@@ -138,6 +138,7 @@ function init() {
   $("dnCopy").addEventListener("click", () => copy(DONATE_ALIAS, $("dnCopy")));
   $("dnCopyC").addEventListener("click", () => copy(concept(), $("dnCopyC")));
   $("dnDirect").innerHTML = directHtml();
+  $("dnDirect").querySelectorAll(".dup-pics img").forEach(im => { let n = 0; im.addEventListener("error", () => { if (n++ < 3) setTimeout(() => { im.src = im.src.split("&r=")[0] + "&r=" + Date.now(); }, 1500 * n); }); });
   $("dnFile").addEventListener("change", () => {
     const f = $("dnFile").files && $("dnFile").files[0];
     if (!f || !/^image\//.test(f.type)) { P.file = null; $("dnPrev").hidden = true; return; }
