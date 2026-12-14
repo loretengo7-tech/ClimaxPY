@@ -101,3 +101,8 @@ DMH (ríos, avisos), aviationweather.gov (METAR) y Overpass no envían CORS. Net
 - Aviso de "dato atrasado" en la verificación (>4 h), en el radar (>45 min) y en contactos de emergencia (>6 meses).
 - Textos de notificaciones/alarma corregidos: con la app cerrada no suenan ni llegan.
 - Cron con respaldo cada 3 h. `PRUEBAS-CELULAR.md`: lista de pruebas para gente con iPhone/Android.
+
+## Copia en Cloudflare (respaldo sin límite de publicaciones)
+https://climapy.animestudio-ai.workers.dev — un Worker gratis que sirve el mismo sitio, con las mismas cabeceras de seguridad
+y un proxy mínimo (solo GET, solo METAR y DMH) en lugar de los rewrites de Netlify. Se genera con:
+`node cloudflare/build-worker.mjs <carpeta-del-sitio> worker.js` y `wrangler deploy`.

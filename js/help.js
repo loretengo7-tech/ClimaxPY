@@ -10,13 +10,13 @@ import { centersFor, waNumber, telNumber, EMERGENCY, CHECKED, SUGGEST_URL } from
 const $ = id => document.getElementById(id);
 const ENDPOINTS = ["https://overpass-api.de/api/interpreter", "/proxy/overpass", "https://overpass.private.coffee/api/interpreter"];
 const CATS = {
-  hospital: { label: "Hospitales", q: '["amenity"="hospital"]', q2: '["healthcare"="hospital"]', ico: "🏥", g: "hospital" },
-  clinic: { label: "Centros de salud", q: '["amenity"~"^(clinic|doctors)$"]', q2: '["healthcare"~"^(clinic|centre|doctor)$"]', ico: "🩺", g: "centro de salud" },
-  pharmacy: { label: "Farmacias", q: '["amenity"="pharmacy"]', ico: "💊", g: "farmacia" },
-  fire: { label: "Bomberos", q: '["amenity"="fire_station"]', ico: "🚒", g: "bomberos" },
-  police: { label: "Comisarías", q: '["amenity"="police"]', ico: "🚓", g: "comisaría" },
-  shelter: { label: "Refugios / evacuación", q: '["social_facility"~"shelter"]', q2: '["emergency"="assembly_point"]', ico: "🏠", g: "refugio" },
-  water: { label: "Agua potable", q: '["amenity"="drinking_water"]', ico: "💧", g: "agua potable" }
+  hospital: { label: "Hospitales", one: "Hospital", q: '["amenity"="hospital"]', q2: '["healthcare"="hospital"]', ico: "🏥", g: "hospital" },
+  clinic: { label: "Centros de salud", one: "Centro de salud", q: '["amenity"~"^(clinic|doctors)$"]', q2: '["healthcare"~"^(clinic|centre|doctor)$"]', ico: "🩺", g: "centro de salud" },
+  pharmacy: { label: "Farmacias", one: "Farmacia", q: '["amenity"="pharmacy"]', ico: "💊", g: "farmacia" },
+  fire: { label: "Bomberos", one: "Cuartel de bomberos", q: '["amenity"="fire_station"]', ico: "🚒", g: "bomberos" },
+  police: { label: "Comisarías", one: "Comisaría", q: '["amenity"="police"]', ico: "🚓", g: "comisaría" },
+  shelter: { label: "Refugios / evacuación", one: "Refugio / punto de evacuación", q: '["social_facility"~"shelter"]', q2: '["emergency"="assembly_point"]', ico: "🏠", g: "refugio" },
+  water: { label: "Agua potable", one: "Punto de agua potable", q: '["amenity"="drinking_water"]', ico: "💧", g: "agua potable" }
 };
 const POIS_URL = "https://raw.githubusercontent.com/loretengo7-tech/climaxpy/data/pois.json";
 let poisP = null;
@@ -116,7 +116,7 @@ async function load() {
     const addr = [t["addr:street"], t["addr:housenumber"], t["addr:city"]].filter(Boolean).join(" ");
     return `<div class="hp-item">
       <span class="hp-ico">${cat.ico}</span>
-      <div class="hp-main"><b>${esc(t.name || cat.label.replace(/s$/, "") + " sin nombre en OSM")}</b>
+      <div class="hp-main"><b>${esc(t.name || (cat.one || cat.label) + " sin nombre en OSM")}</b>
         <small>${e.d.toFixed(1)} km${addr ? " · " + esc(addr) : ""}${t.opening_hours ? " · Horario: " + esc(t.opening_hours) : ""}${t.emergency === "yes" ? " · Urgencias" : ""}</small>
         <small class="hp-src">Dato de OpenStreetMap · editado ${e.ts ? new Date(e.ts).toLocaleDateString("es-PY") : "s/f"} · verificá antes de ir</small></div>
       <div class="hp-act">${phone ? `<a href="tel:${esc(phone.replace(/[^\d+]/g, ""))}" class="hp-btn">Llamar</a>` : ""}<a class="hp-btn" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?api=1&destination=${e.lat},${e.lon}">Cómo llegar</a></div>
