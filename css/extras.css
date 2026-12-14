@@ -149,3 +149,11 @@
 .sh-canvas[hidden]{display:none}
 .nt-prefs{margin-top:12px}.nt-prefs summary{cursor:pointer;color:var(--muted)}
 .nt-types{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+/* v21 · páginas (pestañas) */
+main [data-tab][hidden]{display:none!important}
+.tab-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:8px 2px;margin:6px 0 4px;background:linear-gradient(var(--bg,#081624) 70%,transparent)}
+.tab-chips::-webkit-scrollbar{display:none}
+.tab-chips a{flex:0 0 auto;padding:7px 13px;border-radius:99px;border:1px solid var(--line2);color:var(--muted);text-decoration:none;font-size:12.5px;font-weight:600;white-space:nowrap}
+.tab-chips a.active{color:#fff;background:linear-gradient(135deg,#8ae4e933,#79aaff33);border-color:#8ae4e955}
+@media (max-width:640px){.nav.tabs{justify-content:space-around;overflow:visible}.nav.tabs a{flex:1;min-width:0}.tab-chips{top:56px}}
+main.wrap{overflow-x:clip}

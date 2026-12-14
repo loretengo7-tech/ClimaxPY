@@ -5,6 +5,7 @@ import { hourlyChart, modelsChart } from "./charts.js";
 import { initMap, setMapPlace, setCityTemps } from "./map.js";
 import { initSpace, setSpacePlace, setSpacePoints } from "./space.js";
 import { initFx, countTo } from "./fx.js";
+import { goTab } from "./tabs.js";
 
 const $ = id => document.getElementById(id);
 
@@ -323,7 +324,7 @@ function pick(r) {
   $("query").value = "";
   $("query").blur();
   selectPlace(r.name, r.latitude, r.longitude, (r.admin1 || "Paraguay").replace(/^Departamento (de |del )?/, ""));
-  document.getElementById("top").scrollIntoView({ behavior: "smooth" });
+  goTab("inicio");
 }
 function closeSuggest() { $("suggest").hidden = true; $("suggest").innerHTML = ""; }
 
@@ -396,7 +397,7 @@ function boot() {
   setInterval(() => { if (!document.hidden) loadForecast({ silent: true }); }, 15 * 60e3);
 
   initFx();
-  initMap(CITIES, (n, la, lo) => { const c = CITIES.find(x => x[0] === n); selectPlace(n, la, lo, c ? c[3] : "Paraguay"); document.getElementById("top").scrollIntoView({ behavior: "smooth" }); });
+  initMap(CITIES, (n, la, lo) => { const c = CITIES.find(x => x[0] === n); selectPlace(n, la, lo, c ? c[3] : "Paraguay"); goTab("inicio"); });
   initSpace(() => state.place);
 
   let saved = null;

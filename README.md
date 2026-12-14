@@ -131,3 +131,8 @@ y un proxy mínimo (solo GET, solo METAR y DMH) en lugar de los rewrites de Netl
 - **Estado de las fuentes** (`js/status.js`): comprobación en vivo de cada fuente, latencia, antigüedad del dato y desde cuándo falla.
 - **Imagen del día** (`js/share.js`): se dibuja en el teléfono y se comparte por WhatsApp/Facebook o se descarga.
 - **Prueba diaria** (`.github/workflows/smoke.yml` + `tests/smoke.mjs`): prueba la página publicada y abre un issue si algo falla.
+
+## v21 · Páginas (pestañas)
+
+- `js/tabs.js`: las secciones se agrupan en 5 pestañas (Inicio, Alertas, Mapas, Ayuda, Más) con accesos rápidos arriba de cada una. Sigue siendo una sola página: cambia al instante, funciona sin conexión y cada sección conserva su link (`#rayos`, `#rios`…). Lo que está oculto no descarga datos hasta abrirse. Si el módulo falla, se ve todo como antes.
+- Mapas Leaflet: no se animan mientras su pestaña está oculta (evita errores con tamaño 0).

@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="/css/app.css?v=4">
 <link rel="stylesheet" href="/css/alerts.css?v=1">
 <link rel="stylesheet" href="/css/platform.css?v=3">
-<link rel="stylesheet" href="/css/extras.css?v=7">
+<link rel="stylesheet" href="/css/extras.css?v=8">
 </head>
 <body data-sky="clear" class="is-loading">
 <canvas id="skyfx" aria-hidden="true"></canvas>
@@ -29,28 +29,12 @@
       <span class="logo-mark"><svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><circle cx="16" cy="16" r="6" fill="currentColor"/><g stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M16 3v3M16 26v3M3 16h3M26 16h3M6.8 6.8l2.1 2.1M23.1 23.1l2.1 2.1M6.8 25.2l2.1-2.1M23.1 8.9l2.1-2.1"/></g></svg></span>
       <span><span class="logo-name">CLIMA PY</span><span class="logo-sub">EL CLIMA DE PARAGUAY</span></span>
     </a>
-    <nav class="nav" aria-label="Secciones">
-      <a href="#top" class="active"><svg viewBox="0 0 24 24"><path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3z"/></svg><span>Ahora</span></a>
-      <a href="#alertas" class="nav-alert"><svg viewBox="0 0 24 24"><path d="M12 2L1 21h22zm1 15h-2v2h2zm0-7h-2v5h2z"/></svg><span>Alertas</span><em id="navAlertBadge" hidden>0</em></a>
-      <a href="#precision"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 4a6 6 0 1 1 0 12 6 6 0 0 1 0-12zm0 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg><span>CLIMA PY+</span></a>
-      <a href="#rayos"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg><span>Rayos</span></a>
-      <a href="#probabilidad"><svg viewBox="0 0 24 24"><path d="M12 2s7 8 7 13a7 7 0 0 1-14 0c0-5 7-13 7-13z"/></svg><span>Lluvia %</span></a>
-      <a href="#aire"><svg viewBox="0 0 24 24"><path d="M3 8h11a3 3 0 1 0-3-3h2a1 1 0 1 1 1 1H3zm0 4h15a3 3 0 1 1-3 3h2a1 1 0 1 0 1-1H3zm0 4h7v2H3z"/></svg><span>Aire</span></a>
-      <a href="#salud"><svg viewBox="0 0 24 24"><path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11z"/></svg><span>Salud</span></a>
-      <a href="#escuelas"><svg viewBox="0 0 24 24"><path d="M12 3L1 9l11 6 9-4.9V17h2V9zM5 13.2v4L12 21l7-3.8v-4L12 17z"/></svg><span>Escuelas</span></a>
-      <a href="#campo"><svg viewBox="0 0 24 24"><path d="M12 22V10m0 0c0-4 3-7 7-7 0 4-3 7-7 7zm0 4c0-3-2-5-6-5 0 3 2 5 6 5z" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Campo</span></a>
-      <a href="#emergencia"><svg viewBox="0 0 24 24"><path d="M12 2l9 4v6c0 5-4 9-9 10-5-1-9-5-9-10V6zm-1 5v4H7v2h4v4h2v-4h4v-2h-4V7z"/></svg><span>Emergencia</span></a>
-      <a href="#rios"><svg viewBox="0 0 24 24"><path d="M2 15c2 0 2-1.5 4-1.5S8 15 10 15s2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 4-1.5V16c-2 0-2 1.5-4 1.5S16 16 14 16s-2 1.5-4 1.5S8 16 6 16s-2 1.5-4 1.5zm0-5c2 0 2-1.5 4-1.5S8 10 10 10s2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 4-1.5V11c-2 0-2 1.5-4 1.5S16 11 14 11s-2 1.5-4 1.5S8 11 6 11s-2 1.5-4 1.5z"/></svg><span>Ríos</span></a>
-      <a href="#ayuda"><svg viewBox="0 0 24 24"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/></svg><span>Ayuda</span></a>
-      <a href="#reportes"><svg viewBox="0 0 24 24"><path d="M4 2h2v20H4zm3 1h12l-3 4.5L19 12H7z"/></svg><span>Reportes</span></a>
-      <a href="#envivo"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M5.6 5.6l1.4 1.4a7 7 0 0 0 0 10l-1.4 1.4a9 9 0 0 1 0-12.8zm12.8 0a9 9 0 0 1 0 12.8L17 17a7 7 0 0 0 0-10z"/></svg><span>En vivo</span></a>
-      <a href="#estaciones"><svg viewBox="0 0 24 24"><path d="M11 2h2v4h-2zM6 8h12l-2 14H8zM10 11v8h1v-8zm3 0v8h1v-8z"/></svg><span>Estaciones</span></a>
-      <a href="#ranking"><svg viewBox="0 0 24 24"><path d="M7 21V10h4v11zm6 0V3h4v18zM1 21v-6h4v6zm18 0v-9h4v9z"/></svg><span>Aciertos</span></a>
-      <a href="#fuentes"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4v2h-2.6L14 22 10 8l-1.6 6H3z"/></svg><span>Fuentes</span></a>
-      <a href="#widget"><svg viewBox="0 0 24 24"><path d="M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z"/></svg><span>Widget</span></a>
-      <a href="#espacio"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.9 9h-3a15 15 0 0 0-1.3-5.6A8 8 0 0 1 18.9 11zM12 4c.9 1.2 1.8 3.7 2 7h-4c.2-3.3 1.1-5.8 2-7zM9.4 5.4A15 15 0 0 0 8.1 11h-3a8 8 0 0 1 4.3-5.6zM5.1 13h3a15 15 0 0 0 1.3 5.6A8 8 0 0 1 5.1 13zM12 20c-.9-1.2-1.8-3.7-2-7h4c-.2 3.3-1.1 5.8-2 7zm2.6-1.4a15 15 0 0 0 1.3-5.6h3a8 8 0 0 1-4.3 5.6z"/></svg><span>Espacio</span></a>
-      <a href="#mapa"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg><span>Mapa</span></a>
-      <a href="#modelos"><svg viewBox="0 0 24 24"><path d="M3 20h18v2H3zM5 10h3v8H5zm5.5-6h3v14h-3zM16 13h3v5h-3z"/></svg><span>Modelos</span></a>
+    <nav class="nav tabs" aria-label="Páginas">
+      <a href="#inicio" data-tab="inicio" class="active"><svg viewBox="0 0 24 24"><path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3z"/></svg><span>Inicio</span></a>
+      <a href="#alertas" data-tab="alertas" class="nav-alert"><svg viewBox="0 0 24 24"><path d="M12 2L1 21h22zm1 15h-2v2h2zm0-7h-2v5h2z"/></svg><span>Alertas</span><em id="navAlertBadge" hidden>0</em></a>
+      <a href="#mapas" data-tab="mapas"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg><span>Mapas</span></a>
+      <a href="#ayuda" data-tab="ayuda"><svg viewBox="0 0 24 24"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/></svg><span>Ayuda</span></a>
+      <a href="#mas" data-tab="mas"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg><span>Más</span></a>
     </nav>
     <div class="top-actions">
       <span class="live" id="live" data-kind="loading"><i></i><span id="liveText">Conectando</span></span>
@@ -69,7 +53,7 @@
 
   <div class="alert-banner" id="alertBanner" role="status" hidden></div>
 
-  <section class="hero">
+  <section class="hero" id="ahora">
     <article class="card hero-card tilt reveal" data-tilt="4">
       <div class="shine" aria-hidden="true"></div>
       <div class="hero-top">
@@ -456,11 +440,11 @@
   <div class="am-box"><span class="am-kind"></span><h2 class="am-title" id="amTitle"></h2><p class="am-msg"></p><ul class="am-more" hidden></ul>
     <div class="am-btns"><button class="btn-primary am-ok">Entendido</button><button class="btn-primary em-ghost am-say">🔊 Escuchar</button><button class="btn-primary em-ghost am-go">Ver alertas</button></div></div>
 </div>
-<script type="module" src="/js/app.js?v=7"></script>
+<script type="module" src="/js/app.js?v=8"></script>
 <script type="module" src="/js/alerts.js?v=4"></script>
 <script type="module" src="/js/precision.js?v=4"></script>
 <script type="module" src="/js/rivers.js?v=1"></script>
-<script type="module" src="/js/help.js?v=7"></script>
+<script type="module" src="/js/help.js?v=8"></script>
 <script type="module" src="/js/reports.js?v=1"></script>
 <script type="module" src="/js/live.js?v=1"></script>
 <script type="module" src="/js/notify.js?v=3"></script>

@@ -132,12 +132,14 @@ function drawMap(els, cat) {
     H.map = L.map("hpMap", { scrollWheelZoom: false, zoomControl: false, tap: false });
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, className: "tiles-dark", attribution: "&copy; OpenStreetMap" }).addTo(H.map);
     H.layer = L.layerGroup().addTo(H.map);
+    window.addEventListener("resize", () => { if (H.fitLater && H.map.getContainer().offsetWidth) { H.map.invalidateSize(); H.map.fitBounds(H.fitLater, { padding: [30, 30], maxZoom: 14 }); H.fitLater = null; } });
   }
   H.layer.clearLayers();
   L.marker([H.place.lat, H.place.lon], { icon: L.divIcon({ className: "me-icon", html: '<div class="me-pin"><span></span></div>', iconSize: [0, 0] }) }).addTo(H.layer);
   els.forEach(e => L.marker([e.lat, e.lon], { icon: L.divIcon({ className: "", html: `<div class="hp-pin">${cat.ico}</div>`, iconSize: [0, 0] }) }).bindTooltip(esc(e.t.name || cat.label)).addTo(H.layer));
   const pts = [[H.place.lat, H.place.lon], ...els.slice(0, 10).map(e => [e.lat, e.lon])];
-  H.map.fitBounds(pts, { padding: [30, 30], maxZoom: 14 });
+  if (H.map.getContainer().offsetWidth) H.map.fitBounds(pts, { padding: [30, 30], maxZoom: 14 });
+  else { H.map.setView(pts[0], 13, { animate: false }); H.fitLater = pts; } // se ajusta al abrir la pestaña Ayuda
 }
 
 // ---------- Red Solidaria ----------

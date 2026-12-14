@@ -67,7 +67,7 @@
 .al-hist li.none{color:var(--muted)}
 @media (max-width:900px){.al-grid,.al-foot{grid-template-columns:1fr}}
 @media (max-width:640px){
-  .nav a[href="#horas"]{display:none}
+  .nav:not(.tabs) a[href="#horas"]{display:none}
   .al-body{padding-left:14px}
   .alert-banner{font-size:12px}
 }

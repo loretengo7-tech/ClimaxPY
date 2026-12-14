@@ -96,8 +96,16 @@ async function setup(ctx, opts = {}) {
   ok(fc && fc.includes('timeformat=unixtime') && fc.includes('timezone=auto'), 'URL de pronóstico con timezone=auto y timeformat=unixtime');
   ok(['ecmwf_ifs025', 'gfs_seamless', 'icon_seamless', 'ecmwf_aifs025_single', 'gem_seamless'].every(m => calls.some(c => c.includes('models=' + m))), 'Se consultan los 3 modelos por separado');
   await page.screenshot({ path: OUT + '/desktop-hero.png' });
+  // Páginas (pestañas): cada una muestra solo su grupo; un link a una sección abre su pestaña.
+  const shown = () => page.$$eval('main > section', ss => ss.filter(s => !s.hidden).map(s => s.id).join(','));
+  ok((await shown()) === 'ahora,horas,dias,probabilidad', 'Pestañas · Inicio muestra solo su grupo: ' + await shown());
+  await page.click('.tabs a[data-tab="mapas"]'); await page.waitForTimeout(200);
+  ok((await shown()) === 'mapa,estaciones,espacio', 'Pestañas · Mapas: ' + await shown());
+  await page.evaluate(() => { location.hash = '#rios'; }); await page.waitForTimeout(300);
+  ok(await page.evaluate(() => document.body.dataset.page === 'alertas' && !document.getElementById('rios').hidden), 'Pestañas · el link #rios abre la pestaña Alertas');
+  await page.evaluate(() => { location.hash = '#inicio'; }); await page.waitForTimeout(200);
   // Alertas (DMH en vivo + estimación automática)
-  await page.evaluate(() => document.getElementById('alertas').scrollIntoView());
+  await page.evaluate(() => (location.hash = '#' + 'alertas', document.getElementById('alertas').scrollIntoView()));
   await page.waitForFunction(() => !['loading'].includes(document.getElementById('alOffState').dataset.kind) && !['loading'].includes(document.getElementById('alAutoState').dataset.kind), null, { timeout: 30000 });
   ok(await page.getAttribute('#alOffState', 'data-kind') !== 'error', 'Alertas · DMH oficial (en vivo): ' + await page.textContent('#alOffState'));
   ok(!!(await page.$('.al-official-link, .al-vigente')), 'Alertas · enlace al aviso vigente oficial de la DMH');
@@ -110,7 +118,7 @@ async function setup(ctx, opts = {}) {
   await page.waitForTimeout(600);
   await page.screenshot({ path: OUT + '/desktop-alerts.png' });
   // CLIMA PY+ (METAR real vía proxy + modelos)
-  await page.evaluate(() => document.getElementById('precision').scrollIntoView());
+  await page.evaluate(() => (location.hash = '#' + 'precision', document.getElementById('precision').scrollIntoView()));
   await page.waitForFunction(() => ['ok', 'warn', 'error'].includes(document.getElementById('ppState').dataset.kind) && document.querySelector('#ppForecast .pp-marks'), null, { timeout: 30000 }).catch(() => {});
   ok(/Medido ahora/.test(await page.textContent('#ppObs')), 'CLIMA PY+ · observación METAR real: ' + (await page.textContent('#ppObs .pp-obs-top').catch(() => 'no')).trim());
   ok(!!(await page.$('#ppForecast .pp-marks')) && /peso/.test(await page.textContent('#ppForecast')), 'CLIMA PY+ · pronóstico corregido + pesos: ' + (await page.textContent('#ppForecast .pp-weights').catch(() => '')).trim().slice(0, 120));
@@ -120,7 +128,7 @@ async function setup(ctx, opts = {}) {
   ok(/DMH: no hay aviso meteorológico vigente|AVISO METEOROLÓGICO VIGENTE/.test(await page.textContent('#alOfficial')), 'Alertas · aviso vigente DMH leído vía proxy: ' + (await page.textContent('#alOfficial .al-official-link b, #alOfficial .al-vigente b').catch(() => '?')));
   // Río PY
   // Las secciones de arriba cargan datos y cambian de alto: se vuelve a enfocar Ríos hasta que cargue.
-  for (let k = 0; k < 20 && !(await page.$('.rv-card')); k++) { await page.evaluate(() => document.getElementById('rios').scrollIntoView()); await page.waitForTimeout(2000); }
+  for (let k = 0; k < 20 && !(await page.$('.rv-card')); k++) { await page.evaluate(() => (location.hash = '#' + 'rios', document.getElementById('rios').scrollIntoView())); await page.waitForTimeout(2000); }
   const nRios = (await page.$$('.rv-card')).length;
   ok(nRios >= 10, 'Río PY · estaciones oficiales DMH: ' + nRios + (nRios ? '' : ' · ' + (await page.textContent('#rios')).replace(/\s+/g, ' ').slice(0, 200)));
   await page.waitForSelector('#rvDetail .rv-chart', { timeout: 60000 }).catch(() => {});
@@ -128,7 +136,7 @@ async function setup(ctx, opts = {}) {
   ok(/GloFAS/.test(await page.textContent('#rvDetail', { timeout: 3000 }).catch(() => '')), 'Río PY · caudal GloFAS: ' + (await page.textContent('#rvDetail .rv-sub p').catch(() => 'no')).trim().slice(0, 110));
   await page.screenshot({ path: OUT + '/desktop-rios.png' });
   // Ayuda (Overpass)
-  await page.evaluate(() => document.getElementById('ayuda').scrollIntoView());
+  await page.evaluate(() => (location.hash = '#' + 'ayuda', document.getElementById('ayuda').scrollIntoView()));
   await page.waitForFunction(() => ['ok', 'warn', 'error'].includes(document.getElementById('hpState').dataset.kind), null, { timeout: 70000 }).catch(() => {});
   log.push('INFO Ayuda · OpenStreetMap/Overpass: ' + await page.textContent('#hpState'));
   await page.fill('#rsForm [name=detalle]', 'agua para 4 personas'); await page.fill('#rsForm [name=zona]', 'Barrio Chacarita');
@@ -142,7 +150,7 @@ async function setup(ctx, opts = {}) {
     ok(wa && wa.startsWith('https://wa.me/595985512658?text=') && decodeURIComponent(wa).includes('Ropa / abrigo'), 'Red Solidaria · ofrezco ropa → WhatsApp Cruz Roja con mensaje armado'); }
   { const ldr = await page.evaluate(() => [...document.scripts].map(s => s.src).filter(s => s.includes('leaflet'))); ok(ldr.length && ldr.every(s => s.includes('/vendor/leaflet/')), 'Leaflet servido desde el propio sitio: ' + ldr.join(',')); }
   // Reportes
-  await page.evaluate(() => document.getElementById('reportes').scrollIntoView());
+  await page.evaluate(() => (location.hash = '#' + 'reportes', document.getElementById('reportes').scrollIntoView()));
   await page.waitForSelector('#rpMap.leaflet-container', { timeout: 20000 }).catch(() => {});
   await page.click('#rpMap', { position: { x: 200, y: 200 } });
   await page.fill('#rpDesc', 'Calle cubierta de agua hasta la rodilla');
@@ -152,7 +160,7 @@ async function setup(ctx, opts = {}) {
   log.push('INFO NASA EONET: ' + (await page.textContent('#eoList')).trim().slice(0, 100));
   await page.screenshot({ path: OUT + '/desktop-reportes.png' });
   // En vivo
-  await page.evaluate(() => document.getElementById('envivo').scrollIntoView());
+  await page.evaluate(() => (location.hash = '#' + 'envivo', document.getElementById('envivo').scrollIntoView()));
   await page.waitForFunction(() => !/Cargando/.test(document.getElementById('lvFeed').textContent) && !/Cargando/.test(document.getElementById('lvObs').textContent), null, { timeout: 30000 }).catch(() => {});
   ok((await page.$$('#lvFeed li a')).length >= 5, 'En vivo · publicaciones oficiales DMH: ' + (await page.$$('#lvFeed li a')).length);
   ok(!/Cargando|no disponibles/.test(await page.textContent('#lvObs')), 'En vivo · fenómenos observados: ' + (await page.textContent('#lvObs')).trim().slice(0, 110));
@@ -160,7 +168,7 @@ async function setup(ctx, opts = {}) {
   await page.screenshot({ path: OUT + '/desktop-envivo.png' });
   // Probabilidad (ensambles reales), aire (CAMS real), campo (fixture), emergencia
   for (const [sec, st] of [['probabilidad', 'enState'], ['aire', 'aqState'], ['campo', 'agState']]) {
-    await page.evaluate(id => document.getElementById(id).scrollIntoView(), sec);
+    await page.evaluate(id => (location.hash = '#' + id, document.getElementById(id).scrollIntoView()), sec);
     await page.waitForFunction(id => !/loading|wait/.test(document.getElementById(id).dataset.kind), st, { timeout: 40000 }).catch(() => {});
   }
   const enN = (await page.$$('#enDays .en-day')).length;
@@ -168,13 +176,13 @@ async function setup(ctx, opts = {}) {
   ok(/AQI/.test(await page.textContent('#aqNow')) && (await page.$$('#aqDays .aq-day')).length >= 3, 'Aire · CAMS (en vivo): ' + (await page.textContent('#aqNow .aq-big').catch(() => '?')).replace(/\s+/g, ' ').trim());
   ok((await page.$$('#agBox .ag-table tbody tr')).length >= 6 && /mm/.test(await page.textContent('#agBox .ag-bal')), 'Campo · índices (helada, pulverización, THI, balance): ' + (await page.textContent('#agBox .ag-bal b').catch(() => '?')));
   await page.screenshot({ path: OUT + '/desktop-campo.png' });
-  await page.evaluate(() => document.getElementById('emergencia').scrollIntoView());
+  await page.evaluate(() => (location.hash = '#' + 'emergencia', document.getElementById('emergencia').scrollIntoView()));
   ok((await page.$$('#emNums .em-num')).length === 3 && (await page.$$('#emGuides details')).length === 4, 'Emergencia · números y guías');
   await page.waitForFunction(() => /guardado el/.test(document.getElementById('emFc').textContent), null, { timeout: 5000 }).catch(() => {});
   ok(/guardado el/.test(await page.textContent('#emFc')), 'Emergencia · último pronóstico guardado: ' + (await page.textContent('#emFc .em-at').catch(() => '?')));
   // Rayos (GLM real), salud, escuelas, ranking, widget, idioma, radio
   for (const [sec, st] of [['rayos', 'rxState'], ['salud', 'slState'], ['escuelas', 'esState'], ['ranking', 'rkState']]) {
-    await page.evaluate(id => document.getElementById(id).scrollIntoView(), sec);
+    await page.evaluate(id => (location.hash = '#' + id, document.getElementById(id).scrollIntoView()), sec);
     await page.waitForFunction(id => !/loading|wait/.test(document.getElementById(id).dataset.kind), st, { timeout: 45000 }).catch(() => {});
   }
   ok(await page.getAttribute('#rxState', 'data-kind') === 'ok' && !/Esperando/.test(await page.textContent('#rxInfo')), 'Rayos · GOES-19 GLM (en vivo): ' + await page.textContent('#rxState') + ' · ' + (await page.textContent('#rxInfo')).trim().slice(0, 120));
@@ -182,13 +190,13 @@ async function setup(ctx, opts = {}) {
   ok((await page.$$('#slBox .sl-day')).length >= 3 && /mosquito/.test(await page.textContent('#slBox')), 'Salud · calor, UV y mosquito: ' + (await page.textContent('#slBox .sl-mq b').catch(() => '?')));
   ok((await page.$$('#esBox .es-shift')).length === 2 && /no es una decisión oficial/i.test(await page.textContent('#esBox')), 'Escuelas · 2 turnos + aclaración no oficial: ' + (await page.textContent('#esBox .es-shift b').catch(() => '?')));
   ok(await page.getAttribute('#rkState', 'data-kind') !== 'error', 'Ranking (GitHub, en vivo): ' + await page.textContent('#rkState') + ' · ' + (await page.textContent('#rkBox')).trim().slice(0, 100));
-  await page.evaluate(() => document.getElementById('widget').scrollIntoView());
+  await page.evaluate(() => (location.hash = '#' + 'widget', document.getElementById('widget').scrollIntoView()));
   await page.waitForTimeout(500);
   ok(/widget\.html\?lat=/.test(await page.inputValue('#wgCode')), 'Widget · código generado: ' + (await page.inputValue('#wgCode')).slice(0, 90));
   const wf = page.frameLocator('#wgFrame');
   await wf.locator('#wTemp').filter({ hasText: /\d/ }).waitFor({ timeout: 15000 }).catch(() => {});
   ok(/\d+°/.test(await wf.locator('#wTemp').textContent().catch(() => '')), 'Widget · vista previa con datos: ' + (await wf.locator('#w').textContent().catch(() => '')).replace(/\s+/g, ' ').trim().slice(0, 110));
-  await page.evaluate(() => scrollTo(0, 0));
+  await page.evaluate(() => { location.hash = '#inicio'; }); await page.waitForTimeout(200);
   await page.click('[data-lang="gn"]');
   ok((await page.textContent('#alertas .section-head h2')) === 'Ñemomarandu' && !(await page.isHidden('#langNote')), 'Idioma · guaraní aplicado: ' + await page.textContent('.nav a[href="#alertas"] span'));
   await page.click('[data-lang="jo"]');
@@ -206,7 +214,7 @@ async function setup(ctx, opts = {}) {
   // 2) Ciudades
   for (const city of ['San Lorenzo', 'Ciudad del Este', 'Encarnación', 'Concepción', 'Vallemí']) {
     await page.click(`.chip[data-city="${city}"]`);
-    await page.waitForFunction(c => document.getElementById('place').textContent === c && document.getElementById('apiState').dataset.kind === 'ok', city, { timeout: 15000 });
+    await page.waitForFunction(c => document.getElementById('place').textContent === c && document.getElementById('apiState').dataset.kind === 'ok', city, { timeout: 15000 }).catch(async e => { console.log('DBG', city, await page.evaluate(() => [document.getElementById('place').textContent, document.getElementById('apiState').dataset.kind, document.getElementById('apiState').textContent, location.hash, ]), calls.slice(-4)); throw e; });
     const last = calls.filter(c => c.includes('current=') && !c.includes('%2C-')).pop() || '';
     ok(/^\d+°$/.test(await page.textContent('#temp')) && (await page.$$('#days .day')).length === 7, `${city}: datos cargados (${await page.textContent('#temp')})`);
   }
@@ -217,12 +225,13 @@ async function setup(ctx, opts = {}) {
   ok(sugg.some(s => /Vallem/.test(s)), 'Búsqueda: sugerencias para "Vallemí": ' + sugg.join(', '));
   await page.fill('#query', 'Hernandarias');
   await page.waitForFunction(() => [...document.querySelectorAll('.sg-item b')].some(b => /Hernandarias/.test(b.textContent)), null, { timeout: 15000 });
+  await page.evaluate(() => { location.hash = '#inicio'; }); await page.waitForTimeout(150);
   await page.click('.sg-item');
   await page.waitForFunction(() => document.getElementById('place').textContent === 'Hernandarias' && document.getElementById('apiState').dataset.kind === 'ok', null, { timeout: 15000 });
   ok(true, 'Búsqueda en línea (geocoding real): Hernandarias seleccionada y cargada');
   // scroll por las secciones para cargar globo/satélite/mapa
-  for (const id of ['horas', 'dias', 'espacio', 'mapa', 'modelos']) { await page.evaluate(i => document.getElementById(i).scrollIntoView(), id); await page.waitForTimeout(700); }
-  await page.evaluate(() => document.getElementById('espacio').scrollIntoView());
+  for (const id of ['horas', 'dias', 'espacio', 'mapa', 'modelos']) { await page.evaluate(i => (location.hash = '#' + i, document.getElementById(i).scrollIntoView()), id); await page.waitForTimeout(700); }
+  await page.evaluate(() => (location.hash = '#' + 'espacio', document.getElementById('espacio').scrollIntoView()));
   await page.waitForFunction(() => /imágenes reales|NOAA no/.test(document.getElementById('satStatus').textContent), null, { timeout: 60000 }).catch(() => {});
   ok(/imágenes reales/.test(await page.textContent('#satStatus')), 'Satélite GOES-19 (NOAA en vivo): ' + await page.textContent('#satStatus'));
   await page.waitForFunction(() => /Imagen real|no disponible|Simulación/.test(document.getElementById('globeStatus').textContent), null, { timeout: 60000 }).catch(() => {});
@@ -242,14 +251,14 @@ async function setup(ctx, opts = {}) {
   await page.waitForFunction(() => /Imagen real|no disponible/.test(document.getElementById('globeStatus').textContent), null, { timeout: 60000 }).catch(() => {});
   await page.waitForTimeout(1500);
   await page.screenshot({ path: OUT + '/desktop-space-ir.png' });
-  await page.evaluate(() => document.getElementById('mapa').scrollIntoView());
+  await page.evaluate(() => (location.hash = '#' + 'mapa', document.getElementById('mapa').scrollIntoView()));
   await page.waitForTimeout(1500);
   ok(!!(await page.$('.leaflet-container')), 'Mapa Leaflet inicializado');
   await page.screenshot({ path: OUT + '/desktop-map.png' });
   await page.click('#radarToggle');
   await page.waitForFunction(() => /Radar observado|no disponible/.test(document.getElementById('radarNote').textContent), null, { timeout: 20000 }).catch(() => {});
   ok(/Radar observado/.test(await page.textContent('#radarNote')), 'Radar RainViewer (en vivo): ' + await page.textContent('#radarNote'));
-  await page.evaluate(() => document.getElementById('modelos').scrollIntoView());
+  await page.evaluate(() => (location.hash = '#' + 'modelos', document.getElementById('modelos').scrollIntoView()));
   await page.waitForTimeout(900);
   await page.screenshot({ path: OUT + '/desktop-models.png' });
   await ctx.close();
@@ -326,16 +335,16 @@ async function setup(ctx, opts = {}) {
   await page.screenshot({ path: OUT + '/iphone-hero.png' });
   const ow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   ok(ow <= 0, 'iPhone 12 (emulado): sin desbordamiento horizontal (' + ow + 'px)');
-  await page.evaluate(() => document.getElementById('horas').scrollIntoView());
+  await page.evaluate(() => (location.hash = '#' + 'horas', document.getElementById('horas').scrollIntoView()));
   await page.waitForTimeout(1200);
   await page.screenshot({ path: OUT + '/iphone-hours.png' });
-  await page.evaluate(() => document.getElementById('espacio').scrollIntoView());
+  await page.evaluate(() => (location.hash = '#' + 'espacio', document.getElementById('espacio').scrollIntoView()));
   await page.waitForTimeout(9000);
   await page.screenshot({ path: OUT + '/iphone-space.png' });
-  await page.evaluate(() => document.getElementById('mapa').scrollIntoView());
+  await page.evaluate(() => (location.hash = '#' + 'mapa', document.getElementById('mapa').scrollIntoView()));
   await page.waitForTimeout(4000);
   await page.screenshot({ path: OUT + '/iphone-map.png' });
-  await page.evaluate(() => document.getElementById('modelos').scrollIntoView());
+  await page.evaluate(() => (location.hash = '#' + 'modelos', document.getElementById('modelos').scrollIntoView()));
   await page.waitForTimeout(2000);
   await page.screenshot({ path: OUT + '/iphone-models.png' });
   await ctx.close();

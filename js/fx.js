@@ -48,10 +48,10 @@ function header() {
       top.classList.toggle("scrolled", y > 10);
       last = y; ticking = false;
       // Navegación activa
-      const secs = document.querySelectorAll("main section[id]");
-      let cur = "top";
+      const secs = document.querySelectorAll("main section[id]:not([hidden])");
+      let cur = "ahora";
       secs.forEach(s => { if (s.getBoundingClientRect().top < window.innerHeight * 0.4) cur = s.id; });
-      document.querySelectorAll(".nav a").forEach(a => a.classList.toggle("active", a.getAttribute("href") === "#" + cur));
+      document.querySelectorAll(".tab-chips:not([hidden]) a").forEach(a => a.classList.toggle("active", a.getAttribute("href") === "#" + cur));
     });
   }, { passive: true });
 }

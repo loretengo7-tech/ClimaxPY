@@ -82,7 +82,9 @@ export function setMapPlace(p) {
   if (M.marker) M.map.removeLayer(M.marker);
   M.marker = L.marker([p.lat, p.lon], { icon: L.divIcon({ className: "me-icon", html: '<div class="me-pin"><span></span></div>', iconSize: [0, 0] }), zIndexOffset: 1000 })
     .addTo(M.map).bindPopup(`<b>${esc(p.name)}</b><br>Localidad seleccionada`);
-  M.map.flyTo([p.lat, p.lon], Math.max(M.map.getZoom(), 7), { duration: 1.1 });
+  // Si la pestaña Mapas está oculta, el mapa mide 0 px y la animación falla: se ubica sin animar.
+  if (M.map.getContainer().offsetWidth) M.map.flyTo([p.lat, p.lon], Math.max(M.map.getZoom(), 7), { duration: 1.1 });
+  else M.map.setView([p.lat, p.lon], Math.max(M.map.getZoom(), 7), { animate: false });
 }
 
 function view(which) {
