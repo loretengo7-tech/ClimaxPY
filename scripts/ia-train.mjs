@@ -104,7 +104,7 @@ async function forecasts(st) {
   if (MOCK) return mockFc(st);
   const base = `latitude=${st.lat}&longitude=${st.lon}&timezone=GMT`;
   const put = (j, tv, pv, L) => {
-    const h = j && j.hourly; if (!h) return;
+    const h = j && j.hourly; if (!h) { console.log("  Open-Meteo sin datos:", JSON.stringify(j).slice(0, 150)); return; }
     h.time.forEach((s, i) => { const t = Date.parse(s + ":00Z"); if (num(h[tv][i])) f[L].set(t, h[tv][i]); if (num(h[pv][i])) p[L].set(t, h[pv][i]); });
   };
   // por tramos de ~1 año para no pedir respuestas gigantes
@@ -200,6 +200,7 @@ for (const st of sts) {
     const nT = [...o.values()].filter(v => num(v.T)).length, nP = [...o.values()].filter(v => num(v.p6)).length;
     if (nT < 500) { console.log(`- ${st.name}: pocas mediciones (${nT}), se omite`); continue; }
     const { f, p } = await forecasts(st);
+    console.log(`  pronósticos: D0 ${f[0].size} D1 ${f[1].size} D2 ${f[2].size} · pares D0 ${pairs(o, f[0]).length} · ejemplo obs ${new Date([...o.keys()][0]).toISOString()} fc ${f[0].size ? new Date([...f[0].keys()][0]).toISOString() : "-"}`);
     const entry = { id: st.id, name: st.name, lat: st.lat, lon: st.lon, nObs: nT, nRainObs: nP, leads: {} };
     for (const L of [0, 1, 2]) {
       const P = pairs(o, f[L]); allP[L].push(...P);
