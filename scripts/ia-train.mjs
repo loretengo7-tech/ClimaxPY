@@ -1,8 +1,8 @@
 // CLIMA PY · "Pronóstico IA": corrección estadística aprendida (MOS) del pronóstico de Open-Meteo.
 //
 // Corre en GitHub Actions (gratis, sin servidor propio). Pasos:
-// 1. Mediciones reales históricas: NOAA ISD-Lite (estaciones oficiales de Paraguay: aeropuertos y
-//    sinópticas de la DMH), hora por hora desde 2022.  https://www.ncei.noaa.gov/pub/data/noaa/isd-lite/
+// 1. Mediciones reales históricas: NOAA NCEI Global Hourly (ISD), estaciones oficiales de Paraguay
+//    (aeropuertos y sinópticas de la DMH), desde 2022.  https://www.ncei.noaa.gov/data/global-hourly/access/
 // 2. Lo que el modelo había pronosticado para esas mismas horas:
 //    - Open-Meteo Historical Forecast API (día 0) https://open-meteo.com/en/docs/historical-forecast-api
 //    - Open-Meteo Previous Runs API (pronósticos hechos 1 y 2 días antes) https://open-meteo.com/en/docs/previous-runs-api
@@ -56,30 +56,38 @@ async function stations() {
   return out;
 }
 
-// ---------- 2. Observaciones ISD-Lite ----------
+// ---------- 2. Observaciones NOAA (global-hourly; ISD-Lite solo para datos sintéticos) ----------
 // Columnas: año mes día hora temp(×10) rocío presión dirViento velViento cielo lluvia1h lluvia6h  (-9999 = falta)
 async function obs(st) {
   const m = new Map(); // epoch-hora UTC → {t, p6}
   const y0 = +START.slice(0, 4), y1 = new Date().getUTCFullYear();
   for (let y = y0; y <= y1; y++) {
-    let txt;
-    if (MOCK) txt = mockIsd(st, y);
-    else {
-      const gz = await get(`https://www.ncei.noaa.gov/pub/data/noaa/isd-lite/${y}/${st.id}-${y}.gz`, "buf");
-      if (!gz) continue;
-      // A veces el servidor ya lo entrega descomprimido (o devuelve una página HTML de error).
-      txt = gz[0] === 0x1f && gz[1] === 0x8b ? zlib.gunzipSync(gz).toString() : gz.toString();
-      if (!/^\s*\d{4}\s/.test(txt)) { console.log(`  ${st.name} ${y}: respuesta inesperada (${txt.slice(0, 60).replace(/\s+/g, " ")})`); continue; }
-    }
-    for (const l of txt.split("\n")) {
-      const f = l.trim().split(/\s+/).map(Number); if (f.length < 12) continue;
-      const t = Date.UTC(f[0], f[1] - 1, f[2], f[3]);
-      const T = f[4] === -9999 ? null : f[4] / 10, p6 = f[11] === -9999 ? null : f[11] === -1 ? 0 : f[11] / 10;
-      if (T !== null && (T < -15 || T > 50)) continue;
-      m.set(t, { T, p6 });
+    if (MOCK) { parseLite(mockIsd(st, y), m); continue; }
+    // NOAA NCEI "global-hourly" (ISD completo en CSV): TMP = "+0253,1" (°C×10, calidad); AA1 = "06,0012,9,1" (horas, mm×10)
+    const csv = await get(`https://www.ncei.noaa.gov/data/global-hourly/access/${y}/${st.id.replace("-", "")}.csv`, "text");
+    if (!csv || !/^"?STATION/.test(csv)) { if (csv) console.log(`  ${st.name} ${y}: respuesta inesperada`); continue; }
+    const lines = csv.split("\n"), head = splitCsv(lines[0]), iD = head.indexOf("DATE"), iT = head.indexOf("TMP");
+    const iA = ["AA1", "AA2", "AA3"].map(k => head.indexOf(k)).filter(i => i >= 0);
+    for (let k = 1; k < lines.length; k++) {
+      const c = splitCsv(lines[k]); if (c.length < head.length - 2) continue;
+      const t0 = Date.parse(c[iD] + "Z"); if (!t0) continue;
+      const t = Math.round(t0 / 3600e3) * 3600e3; // METAR de :00 o :30 → hora más cercana
+      const [tv, tq] = (c[iT] || "").split(","), T = tv && tv !== "+9999" && /^[01459AMCIPRU]$/.test(tq) ? +tv / 10 : null;
+      let p6 = null;
+      for (const i of iA) { const [hh, dd, , q] = (c[i] || "").split(","); if (+hh === 6 && dd !== "9999" && q !== "3" && q !== "7") p6 = +dd / 10; }
+      const prev = m.get(t) || {};
+      m.set(t, { T: num(T) && T > -15 && T < 50 ? T : prev.T ?? null, p6: p6 ?? prev.p6 ?? null });
     }
   }
   return m;
+}
+function splitCsv(l) { const o = []; let cur = "", q = false; for (const ch of l) { if (ch === '"') q = !q; else if (ch === "," && !q) { o.push(cur); cur = ""; } else cur += ch; } o.push(cur); return o; }
+function parseLite(txt, m) {
+  for (const l of txt.split("\n")) {
+    const f = l.trim().split(/\s+/).map(Number); if (f.length < 12) continue;
+    const t = Date.UTC(f[0], f[1] - 1, f[2], f[3]);
+    m.set(t, { T: f[4] === -9999 ? null : f[4] / 10, p6: f[11] === -9999 ? null : f[11] === -1 ? 0 : f[11] / 10 });
+  }
 }
 
 // ---------- 3. Pronósticos archivados ----------
@@ -176,7 +184,7 @@ function rainFit(R, cut) {
 const sts = await stations();
 console.log("Estaciones PY en NOAA:", sts.length, sts.map(s => s.name).join(", "));
 const cut = Date.parse(END) - TEST_DAYS * DAY;
-const result = { updated: new Date().toISOString(), method: "MOS ridge por estación y anticipación (0, 1, 2 días); lluvia: calibración de frecuencias", trainFrom: START, testFrom: iso(cut), testTo: END, stations: [], global: {}, rain: {}, sources: ["NOAA NCEI ISD-Lite", "Open-Meteo Historical Forecast API", "Open-Meteo Previous Runs API"] };
+const result = { updated: new Date().toISOString(), method: "MOS ridge por estación y anticipación (0, 1, 2 días); lluvia: calibración de frecuencias", trainFrom: START, testFrom: iso(cut), testTo: END, stations: [], global: {}, rain: {}, sources: ["NOAA NCEI Global Hourly (ISD)", "Open-Meteo Historical Forecast API", "Open-Meteo Previous Runs API"] };
 const allP = { 0: [], 1: [], 2: [] }, allR = { 0: [], 1: [], 2: [] };
 for (const st of sts) {
   try {
