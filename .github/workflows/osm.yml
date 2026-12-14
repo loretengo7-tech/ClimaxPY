@@ -1,0 +1,47 @@
+# CLIMA PY · lugares de ayuda desde OpenStreetMap
+# Una vez por semana baja el extracto de Paraguay (Geofabrik), filtra hospitales, centros de salud,
+# farmacias, bomberos, comisarías, refugios y agua potable, y publica data/pois.json.
+# Así la app no depende de Overpass (servidor público que suele estar saturado).
+name: Lugares de ayuda (OpenStreetMap)
+
+on:
+  schedule:
+    - cron: "41 6 * * 1"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: calibracion   # misma rama "data" que la calibración: no correr a la vez
+  cancel-in-progress: false
+
+jobs:
+  pois:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar osmium
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+      - name: Bajar y filtrar OpenStreetMap de Paraguay
+        run: |
+          curl -fsSL --retry 3 -o py.osm.pbf https://download.geofabrik.de/south-america/paraguay-latest.osm.pbf
+          osmium tags-filter py.osm.pbf nwr/amenity=hospital,clinic,doctors,pharmacy,fire_station,police,drinking_water nwr/healthcare=hospital,clinic,centre,doctor,pharmacy nwr/social_facility nwr/emergency=assembly_point -o f.osm.pbf --overwrite
+          osmium export f.osm.pbf -f geojsonseq -a type,id,timestamp -o f.geojsonseq --overwrite
+          node scripts/osm-pois.mjs f.geojsonseq pois.json
+      - name: Publicar en la rama data
+        run: |
+          git fetch --depth=1 origin data
+          git worktree add datos origin/data
+          cp pois.json datos/pois.json
+          cd datos
+          git config user.name "clima-py-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q --orphan nueva
+          git add -A
+          git commit -q -m "Lugares OSM $(date -u +%Y-%m-%d)"
+          git push -f origin HEAD:data

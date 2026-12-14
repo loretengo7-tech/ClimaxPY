@@ -18,6 +18,23 @@ const CATS = {
   shelter: { label: "Refugios / evacuación", q: '["social_facility"~"shelter"]', q2: '["emergency"="assembly_point"]', ico: "🏠", g: "refugio" },
   water: { label: "Agua potable", q: '["amenity"="drinking_water"]', ico: "💧", g: "agua potable" }
 };
+const POIS_URL = "https://raw.githubusercontent.com/loretengo7-tech/climaxpy/data/pois.json";
+let poisP = null;
+// Archivo semanal con todos los lugares de Paraguay (GitHub Actions + Geofabrik). Rápido y sin depender de Overpass.
+function pois() {
+  if (!poisP) poisP = (async () => {
+    const c = new AbortController(); const t = setTimeout(() => c.abort(), 20000);
+    try { const r = await fetch(POIS_URL, { signal: c.signal }); if (!r.ok) throw new Error("HTTP " + r.status); return await r.json(); }
+    finally { clearTimeout(t); }
+  })().catch(e => { poisP = null; throw e; });
+  return poisP;
+}
+function fromFile(j, cat, rad) {
+  const rows = (j.cats && j.cats[cat]) || [];
+  return rows.map(r => ({ lat: r[0], lon: r[1], ts: r[8] || null, id: r[9],
+    t: { name: r[2] || undefined, phone: r[3] || undefined, "addr:street": r[4] || undefined, opening_hours: r[5] || undefined, emergency: r[6] ? "yes" : undefined, "contact:whatsapp": r[7] || undefined } }))
+    .filter(e => km(H.place.lat, H.place.lon, e.lat, e.lon) * 1000 <= rad);
+}
 const H = { place: null, cat: "hospital", cache: {}, req: 0, map: null, layer: null };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -43,7 +60,7 @@ async function load() {
   if (!H.place) return;
   const my = ++H.req, cat = CATS[H.cat];
   let radius = H.cat === "water" || H.cat === "pharmacy" ? 5000 : 20000;
-  const key = "v2" + H.cat + H.place.lat.toFixed(2) + H.place.lon.toFixed(2);
+  const key = "v3" + H.cat + H.place.lat.toFixed(2) + H.place.lon.toFixed(2);
   const st = $("hpState");
   document.querySelectorAll("[data-hcat]").forEach(b => b.classList.toggle("active", b.dataset.hcat === H.cat));
   let els = H.cache[key];
@@ -62,8 +79,17 @@ async function load() {
       })).filter(e => e.lat);
     };
     try {
-      els = await ask(radius);
-      if (!els.length && my === H.req) { radius = 60000; st.textContent = "Ampliando búsqueda a 60 km…"; els = await ask(radius); }
+      let file = null;
+      try { file = await pois(); } catch (_) { /* si el archivo no está, se consulta Overpass */ }
+      if (file) {
+        els = fromFile(file, H.cat, radius);
+        if (!els.length) { radius = 60000; els = fromFile(file, H.cat, radius); }
+        H.fileDate = file.updated;
+      } else {
+        H.fileDate = null;
+        els = await ask(radius);
+        if (!els.length && my === H.req) { radius = 60000; st.textContent = "Ampliando búsqueda a 60 km…"; els = await ask(radius); }
+      }
       if (els.length) {
         H.cache[key] = els;
         try { localStorage.setItem("climapy:help:" + key, JSON.stringify({ at: Date.now(), els })); } catch (_) {}
@@ -82,7 +108,7 @@ async function load() {
   els = els.map(e => ({ ...e, d: km(H.place.lat, H.place.lon, e.lat, e.lon) })).sort((a, b) => a.d - b.d);
   st.dataset.kind = els.length ? "ok" : "warn";
   const far = els.length ? Math.max(radius / 1000, Math.ceil(els[els.length - 1].d)) : radius / 1000;
-  st.textContent = `${els.length} lugar(es) a menos de ${far} km`;
+  st.textContent = `${els.length} lugar(es) a menos de ${far} km` + (H.fileDate ? ` · OSM al ${new Date(H.fileDate).toLocaleDateString("es-PY")}` : "");
   const gUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cat.g + " cerca de " + H.place.lat.toFixed(4) + "," + H.place.lon.toFixed(4))}`;
   const gBtn = `<a class="hp-btn hp-google" target="_blank" rel="noopener noreferrer" href="${gUrl}">Buscar ${esc(cat.label.toLowerCase())} en Google Maps ↗</a>`;
   $("hpList").innerHTML = `<div class="hp-gbar">${gBtn}<small>Abre Google Maps con datos actualizados de Google (fuera de esta app).</small></div>` + (els.length ? els.slice(0, 25).map(e => {
