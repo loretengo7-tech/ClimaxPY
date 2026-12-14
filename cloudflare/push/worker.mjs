@@ -3,6 +3,8 @@
 //   de push y la ciudad más cercana; ningún dato personal, sin cuentas).
 // · Cada 5 minutos (cron): revisa boletines especiales de la DMH y alertas automáticas de nivel Peligro
 //   (las mismas reglas de la app, js/rules.js) para 16 ciudades, y avisa SOLO lo nuevo.
+// · Rayos: lee lightning.json (rama "rayos", generado por GitHub Actions cada ~10 min) y avisa a esa ciudad.
+// · Preferencias por suscripción: tipos de alarma y horario de silencio (las oficiales y los rayos suenan siempre).
 // Límite honesto: el aviso llega si el teléfono tiene conexión y las notificaciones permitidas; no hay garantía.
 import { sendPush } from "./webpush.mjs";
 import { evaluate, HOURLY_VARS } from "../../js/rules.js";
@@ -10,13 +12,7 @@ import { evaluate, HOURLY_VARS } from "../../js/rules.js";
 const ORIGINS = ["https://climaxpy.pages.dev", "https://climaxpy.netlify.app", "http://localhost:8099"];
 const PUSH_HOSTS = /(^|\.)(fcm\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com|push\.api\.chromium\.org)$/;
 const SITE = "https://climaxpy.pages.dev";
-const CITIES = [
-  ["Asunción", -25.2867, -57.647], ["Ciudad del Este", -25.5097, -54.6111], ["Encarnación", -27.3306, -55.8667],
-  ["Concepción", -23.4064, -57.4344], ["Pedro Juan Caballero", -22.5472, -55.7333], ["Villarrica", -25.7495, -56.4352],
-  ["Coronel Oviedo", -25.4475, -56.4402], ["Pilar", -26.8569, -58.3006], ["San Pedro del Ycuamandiyú", -24.0911, -57.0819],
-  ["Salto del Guairá", -24.0563, -54.3069], ["Caaguazú", -25.4669, -56.0167], ["Filadelfia", -22.3542, -60.0322],
-  ["Mariscal Estigarribia", -22.0333, -60.6167], ["Fuerte Olimpo", -21.0415, -57.8738], ["Ayolas", -27.3986, -56.9028], ["Caazapá", -26.1953, -56.3681]
-];
+import { CITIES } from "../../scripts/cities.mjs";
 const nearest = (lat, lon) => CITIES.reduce((b, c) => ((c[1] - lat) ** 2 + (c[2] - lon) ** 2 < (b[1] - lat) ** 2 + (b[2] - lon) ** 2 ? c : b))[0];
 
 function cors(req) {
@@ -46,7 +42,9 @@ async function handle(req, env) {
     const s = b.sub;
     if (!s || !s.keys || !validSub(s)) return json(req, { error: "suscripción inválida" }, 400);
     const city = CITIES.some(c => c[0] === b.city) ? b.city : nearest(+b.lat || -25.29, +b.lon || -57.65);
-    await env.SUBS.put(await keyOf(s.endpoint), "1", { metadata: { e: s.endpoint, p: s.keys.p256dh, a: s.keys.auth, c: city } });
+    const t = "o" + String(b.types || "srwhcl").replace(/[^srwhcl]/g, "").slice(0, 6);
+    const q = /^([01]?\d|2[0-3])-([01]?\d|2[0-3])$/.test(b.quiet || "") ? b.quiet : "";
+    await env.SUBS.put(await keyOf(s.endpoint), "1", { metadata: { e: s.endpoint, p: s.keys.p256dh, a: s.keys.auth, c: city, t, q } });
     return json(req, { ok: true, city });
   }
   if (url.pathname === "/unsubscribe") {
@@ -59,6 +57,14 @@ async function handle(req, env) {
     return json(req, { ok: st < 300, status: st });
   }
   return json(req, { error: "no encontrado" }, 404);
+}
+
+const LIGHTNING_URL = "https://raw.githubusercontent.com/loretengo7-tech/climaxpy/rayos/lightning.json";
+// Horario de silencio "23-6" (hora de Paraguay, UTC−3)
+function quiet(q, now) {
+  const m = /^(\d+)-(\d+)$/.exec(q || ""); if (!m) return false;
+  const h = (new Date(now).getUTCHours() + 21) % 24, a = +m[1], b = +m[2];
+  return a <= b ? h >= a && h < b : h >= a || h < b;
 }
 
 async function get(url) {
@@ -77,7 +83,7 @@ async function check(env) {
       const t = (p.title && p.title.rendered || "").replace(/&#8211;/g, "–").replace(/&[a-z#0-9]+;/g, " ").trim();
       if (!/especial|alerta|aviso/i.test(t) || /caacup/i.test(t) || now - Date.parse(p.date + "-03:00") > 12 * 3600e3) continue;
       const key = "dmh:" + p.id;
-      if (!sent[key]) out.push({ key, cities: null, data: { title: "🔴 AVISO OFICIAL · DMH", body: t, tag: key, url: p.link || SITE + "/#alertas", level: 3 } });
+      if (!sent[key]) out.push({ key, cities: null, type: "o", urgent: true, data: { title: "🔴 AVISO OFICIAL · DMH", body: t, tag: key, url: p.link || SITE + "/#alertas", level: 3 } });
     }
   } catch (e) { console.log("DMH:", e.message); }
   try {
@@ -88,10 +94,18 @@ async function check(env) {
     (Array.isArray(d) ? d : [d]).forEach((loc, i) => {
       for (const a of evaluate(loc, now / 1000, CITIES[i][0]).filter(a => a.level >= 2)) {
         const key = `auto:${CITIES[i][0]}:${a.id}:${new Date(a.from).toISOString().slice(0, 10)}`;
-        if (!sent[key]) out.push({ key, cities: [CITIES[i][0]], data: { title: "⚠️ " + a.title + " · " + CITIES[i][0], body: a.message + " (Estimación de CLIMA PY, no es aviso oficial.)", tag: key, url: SITE + "/#alertas", level: 2 } });
+        const type = { severe: "s", storm: "s", rain: "r", wind: "w", heat: "h", cold: "c" }[a.id] || "s";
+        if (!sent[key]) out.push({ key, cities: [CITIES[i][0]], type, urgent: false, data: { title: "⚠️ " + a.title + " · " + CITIES[i][0], body: a.message + " (Estimación de CLIMA PY, no es aviso oficial.)", tag: key, url: SITE + "/#alertas", level: 2 } });
       }
     });
   } catch (e) { console.log("Open-Meteo:", e.message); }
+  try {
+    const lx = await get(LIGHTNING_URL + "?t=" + Math.floor(now / 60e3));
+    if (now - Date.parse(lx.updated) < 40 * 60e3) for (const [city, hk] of Object.entries(lx.cities || {})) {
+      const key = `rx:${city}:${hk}`;
+      if (!sent[key] && now - Date.parse(hk + ":00Z") < 2 * 3600e3) out.push({ key, cities: [city], type: "l", urgent: true, data: { title: "⚡ Rayos cerca de " + city, body: `El satélite GOES-19 detectó rayos a menos de ${lx.radiusKm} km de ${city} (imagen con ~20–25 min de demora). Si estás afuera, buscá refugio en un edificio o auto cerrado y esperá 30 min desde el último trueno.`, tag: "rx:" + city, url: SITE + "/#rayos", level: 3 } });
+    }
+  } catch (e) { console.log("Rayos:", e.message); }
   if (!out.length) return { sent: 0 };
 
   const subs = []; let cursor;
@@ -99,8 +113,10 @@ async function check(env) {
   const jwk = JSON.parse(env.VAPID_JWK); let n = 0;
   for (const k of subs) {
     const m = k.metadata; if (!m) continue;
-    for (const o of out.filter(o => !o.cities || o.cities.includes(m.c))) {
-      const st = await sendPush({ endpoint: m.e, keys: { p256dh: m.p, auth: m.a } }, o.data, jwk, SITE).catch(() => 0);
+    const types = m.t || "osrwhcl";
+    for (const o of out.filter(o => (!o.cities || o.cities.includes(m.c)) && types.includes(o.type))) {
+      const data = !o.urgent && quiet(m.q, now) ? { ...o.data, silent: true, body: o.data.body + " (Llegó en silencio por tu horario de descanso.)" } : o.data;
+      const st = await sendPush({ endpoint: m.e, keys: { p256dh: m.p, auth: m.a } }, data, jwk, SITE).catch(() => 0);
       if (st === 404 || st === 410) { await env.SUBS.delete(k.name); break; }
       if (st >= 200 && st < 300) n++;
     }
@@ -113,19 +129,21 @@ async function check(env) {
 
 // Respaldo del horario de GitHub (que a veces no se activa): una vez por hora lanza la calibración.
 // Solo si existe el secreto GH_TOKEN (clave de GitHub con permiso únicamente de "Actions" sobre ClimaxPY).
-async function kickCalibration(env) {
-  const r = await fetch("https://api.github.com/repos/loretengo7-tech/ClimaxPY/actions/workflows/calibracion.yml/dispatches", {
+async function kickCalibration(env, wf = "calibracion.yml") {
+  const r = await fetch("https://api.github.com/repos/loretengo7-tech/ClimaxPY/actions/workflows/" + wf + "/dispatches", {
     method: "POST",
     headers: { Authorization: "Bearer " + env.GH_TOKEN, Accept: "application/vnd.github+json", "User-Agent": "CLIMA-PY-worker", "X-GitHub-Api-Version": "2022-11-28" },
     body: JSON.stringify({ ref: "claude/clima-py-v9" })
   });
-  console.log("calibración GitHub:", r.status);
+  console.log(wf + " → GitHub:", r.status);
 }
 
 export default {
   fetch: (req, env) => handle(req, env).catch(e => json(req, { error: "error interno" }, 500)),
   scheduled: (ev, env, ctx) => {
     ctx.waitUntil(check(env).then(r => console.log(JSON.stringify(r))));
-    if (env.GH_TOKEN && new Date(ev.scheduledTime).getUTCMinutes() === 20) ctx.waitUntil(kickCalibration(env).catch(e => console.log("GitHub:", e.message)));
+    const min = new Date(ev.scheduledTime).getUTCMinutes();
+    if (env.GH_TOKEN && min === 20) ctx.waitUntil(kickCalibration(env).catch(e => console.log("GitHub:", e.message)));
+    if (env.GH_TOKEN && min % 10 === 5) ctx.waitUntil(kickCalibration(env, "rayos.yml").catch(e => console.log("GitHub:", e.message)));
   }
 };

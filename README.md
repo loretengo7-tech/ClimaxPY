@@ -121,3 +121,13 @@ y un proxy mínimo (solo GET, solo METAR y DMH) en lugar de los rewrites de Netl
   pondera los modelos por su error histórico. Muestra "en esta zona solemos errar ±X °C" cuando hay historia suficiente.
 - Verificación de alertas: tormenta = rayos del satélite GOES-19 (GLM) a ≤ 20 km o TS en METAR; lluvia = METAR o EMAs DMH.
 - Respaldo del horario: el Worker `climapy-push` lanza la calibración cada hora si tiene el secreto `GH_TOKEN`.
+
+## v20 · Estaciones en vivo, alarmas a medida, rayos push, estado de fuentes
+
+- **Estaciones DMH en vivo** (`js/stations.js`): mapa con la temperatura real de cada estación automática, «¿Está lloviendo ahora cerca?» (pluviómetros ≤30 km) y récords (ahora mismo + máxima/mínima del día en `today.json`, según lecturas horarias).
+- **Alarmas a medida**: elegir tipos (oficial siempre, rayos, tormenta, lluvia, viento, calor, frío) y horario de silencio; en silencio llegan sin sonido, salvo avisos oficiales DMH y rayos cerca.
+- **Rayos con la app cerrada**: `.github/workflows/rayos.yml` + `scripts/rayos.mjs` leen el satélite GOES-19 (GLM) cada ~10 min (lo dispara el Worker) y publican la rama `rayos`; el Worker avisa a las 16 ciudades. Demora real: ~25–35 min desde el rayo.
+- **¿Qué tan bien acertamos?**: error típico por estación, explicado simple.
+- **Estado de las fuentes** (`js/status.js`): comprobación en vivo de cada fuente, latencia, antigüedad del dato y desde cuándo falla.
+- **Imagen del día** (`js/share.js`): se dibuja en el teléfono y se comparte por WhatsApp/Facebook o se descarga.
+- **Prueba diaria** (`.github/workflows/smoke.yml` + `tests/smoke.mjs`): prueba la página publicada y abre un issue si algo falla.

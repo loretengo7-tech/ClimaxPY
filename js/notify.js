@@ -22,7 +22,7 @@ async function subscribePush() {
   const reg = await navigator.serviceWorker.ready;
   const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(VAPID_PUBLIC) });
   const p = place() || {};
-  const j = await post("/subscribe", { sub: sub.toJSON(), lat: p.lat, lon: p.lon });
+  const j = await post("/subscribe", { sub: sub.toJSON(), lat: p.lat, lon: p.lon, ...prefs() });
   localStorage.setItem(LS + ":city", j.city);
   return sub;
 }
@@ -30,6 +30,24 @@ async function unsubscribePush() {
   try { const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) { await post("/unsubscribe", { endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); } } catch (_) {}
 }
 const LS = "climapy:notify";
+// Preferencias: tipos (o=oficial s=tormenta r=lluvia w=viento h=calor c=frío l=rayos) y horario de silencio.
+function prefs() {
+  try { const v = JSON.parse(localStorage.getItem(LS + ":prefs") || "null"); if (v) return v; } catch (_) {}
+  return { types: "olsrwhc", quiet: "" };
+}
+function loadPrefs() {
+  const v = prefs();
+  document.querySelectorAll(".nt-types input").forEach(i => { if (!i.disabled) i.checked = v.types.includes(i.value); });
+  if ($("ntQuiet")) $("ntQuiet").value = v.quiet || "";
+}
+async function savePrefs() {
+  let types = "o"; document.querySelectorAll(".nt-types input").forEach(i => { if (i.checked && !i.disabled) types += i.value; });
+  localStorage.setItem(LS + ":prefs", JSON.stringify({ types, quiet: $("ntQuiet").value }));
+  const st = $("ntState");
+  if (!N.on) { st.textContent = "Preferencias guardadas. Se aplican cuando actives las alarmas."; return; }
+  try { await subscribePush(); st.textContent = "Preferencias guardadas en el servidor de alarmas."; }
+  catch (e) { st.textContent = "No se pudieron guardar ahora (" + e.message + ")."; }
+}
 const N = { on: false, seen: new Set() };
 
 function supported() { return "Notification" in window && "serviceWorker" in navigator; }
@@ -86,6 +104,7 @@ function init() {
   sync();
   $("ntToggle").addEventListener("click", toggle);
   $("ntTest").addEventListener("click", test);
+  loadPrefs(); if ($("ntSave")) $("ntSave").addEventListener("click", savePrefs);
   // Si cambió la ciudad, actualizar la suscripción para recibir las alertas de la zona correcta.
   document.addEventListener("climapy:place", () => { if (N.on) subscribePush().then(sync).catch(() => {}); });
   document.addEventListener("climapy:alerts", e => e.detail.forEach(notify));

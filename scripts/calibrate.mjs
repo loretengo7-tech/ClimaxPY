@@ -140,11 +140,26 @@ async function main() {
     // Por estación y modelo: error total y sesgo por franja horaria ("hb"), para corregir cada hora del día.
     stations: Object.fromEntries(Object.entries(st).map(([sid, ms]) => [sid, Object.fromEntries(Object.entries(ms).map(([id, a]) => [id, { ...fin(a), hb: Object.fromEntries(Object.entries(hod[sid][id]).map(([b, x]) => [b, { n: x.n, bias: r1(x.se / x.n) }])) }]))])),
     // Ubicación de cada estación (la app elige la más cercana)
-    where: Object.fromEntries(Object.values(obs).map(o => [o.id, [Math.round(o.lat * 1e3) / 1e3, Math.round(o.lon * 1e3) / 1e3, o.src === "dmh" ? "DMH" : "METAR"]])),
+    where: Object.fromEntries(Object.values(obs).map(o => [o.id, [Math.round(o.lat * 1e3) / 1e3, Math.round(o.lon * 1e3) / 1e3, o.src === "dmh" ? "DMH" : "METAR", String(o.name || o.id).slice(0, 40)]])),
   };
   wr("pending.json", pending);
   wr("pairs.json", pairs);
   wr("calibration.json", out);
+  // Récords del día (fecha de Paraguay, UTC−3): máxima y mínima entre las lecturas horarias de las estaciones DMH.
+  // Solo vemos una lectura por hora, así que el pico real puede ser algo mayor/menor: se publica como "según lecturas horarias".
+  const day = new Date((NOW - 3 * 3600) * 1000).toISOString().slice(0, 10);
+  let today = rd("today.json", {});
+  if (today.day !== day) today = { day, max: null, min: null, n: 0 };
+  for (const o of Object.values(obs)) {
+    if (o.src !== "dmh" || !num(o.temp) || new Date((o.t - 3 * 3600) * 1000).toISOString().slice(0, 10) !== day) continue;
+    const rec = { temp: o.temp, name: String(o.name).slice(0, 40), id: o.id, t: o.t };
+    if (!today.max || o.temp > today.max.temp) today.max = rec;
+    if (!today.min || o.temp < today.min.temp) today.min = rec;
+    today.n++;
+  }
+  today.updated = new Date(NOW * 1000).toISOString();
+  today.note = "Máxima y mínima entre las lecturas horarias de las estaciones automáticas DMH (datos oficiales sin control de calidad posterior).";
+  wr("today.json", today);
   log.push(`pendientes: ${pending.length} · comparaciones totales: ${pairs.length}`);
   if (Object.keys(out.models).length) log.push("MAE por modelo: " + Object.entries(out.models).sort((a, b) => a[1].mae - b[1].mae).map(([id, a]) => `${id} ${a.mae}° (sesgo ${a.bias > 0 ? "+" : ""}${a.bias}°)`).join(" · "));
   console.log(log.join("\n"));

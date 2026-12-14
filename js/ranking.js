@@ -43,8 +43,22 @@ async function loadAlerts() {
   }
 }
 
+// Error por zona: qué tan bien acierta el pronóstico (promedio de modelos) en cada estación, explicado simple.
+function zones(c) {
+  const box = $("rkZones"); if (!box) return;
+  const rows = Object.entries(c.stations || {}).map(([sid, ms]) => ({ sid, m: ms.promedio || ms.ecmwf_ifs025, w: (c.where || {})[sid] || [] }))
+    .filter(r => r.m && r.m.n >= 24).sort((a, b) => a.m.mae - b.m.mae);
+  if (!rows.length) { box.innerHTML = `<b>¿Qué tan bien acertamos en cada zona?</b><div class="al-empty">Todavía faltan datos: cada estación necesita al menos 24 comparaciones (un día) para mostrar su error.</div>`; return; }
+  const word = e => e <= 1.5 ? "🟢 muy bien" : e <= 2.5 ? "🟡 bien" : "🟠 regular";
+  box.innerHTML = `<b>¿Qué tan bien acertamos en cada zona?</b>
+    <p class="muted small">Ejemplo: «±1,8 °C» quiere decir que, en promedio, la temperatura real terminó 1,8 grados arriba o abajo de lo que se pronosticó. «Calienta de más» = el pronóstico suele dar más calor del que hace.</p>
+    <div class="ag-tablebox"><table class="ag-table"><thead><tr><th>Estación</th><th>Error típico</th><th>Tendencia</th><th>Casos</th></tr></thead><tbody>
+    ${rows.map(r => `<tr><td>${esc(r.w[3] || r.sid)} <small class="muted">${esc(r.w[2] || "")}</small></td><td>±${r.m.mae.toFixed(1)} °C ${word(r.m.mae)}</td><td>${r.m.bias > 0.3 ? "calienta de más" : r.m.bias < -0.3 ? "enfría de más" : "parejo"}</td><td>${r.m.n}</td></tr>`).join("")}
+    </tbody></table></div>`;
+}
+
 function render(c) {
-  loadAlerts();
+  loadAlerts(); zones(c);
   const ageH = (Date.now() - Date.parse(c.updated)) / 36e5;
   if (ageH > 4) setTimeout(() => $("rkBox").insertAdjacentHTML("afterbegin", `<div class="stale-note">⚠️ La verificación no se actualiza desde hace ${Math.round(ageH)} h. Los números pueden estar atrasados.</div>`), 0);
   const rows = Object.entries(c.models || {}).filter(([, m]) => m.n >= 10).sort((a, b) => a[1].mae - b[1].mae);

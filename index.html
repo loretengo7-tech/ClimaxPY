@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="/css/app.css?v=4">
 <link rel="stylesheet" href="/css/alerts.css?v=1">
 <link rel="stylesheet" href="/css/platform.css?v=3">
-<link rel="stylesheet" href="/css/extras.css?v=6">
+<link rel="stylesheet" href="/css/extras.css?v=7">
 </head>
 <body data-sky="clear" class="is-loading">
 <canvas id="skyfx" aria-hidden="true"></canvas>
@@ -44,7 +44,9 @@
       <a href="#ayuda"><svg viewBox="0 0 24 24"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/></svg><span>Ayuda</span></a>
       <a href="#reportes"><svg viewBox="0 0 24 24"><path d="M4 2h2v20H4zm3 1h12l-3 4.5L19 12H7z"/></svg><span>Reportes</span></a>
       <a href="#envivo"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M5.6 5.6l1.4 1.4a7 7 0 0 0 0 10l-1.4 1.4a9 9 0 0 1 0-12.8zm12.8 0a9 9 0 0 1 0 12.8L17 17a7 7 0 0 0 0-10z"/></svg><span>En vivo</span></a>
-      <a href="#ranking"><svg viewBox="0 0 24 24"><path d="M7 21V10h4v11zm6 0V3h4v18zM1 21v-6h4v6zm18 0v-9h4v9z"/></svg><span>Ranking</span></a>
+      <a href="#estaciones"><svg viewBox="0 0 24 24"><path d="M11 2h2v4h-2zM6 8h12l-2 14H8zM10 11v8h1v-8zm3 0v8h1v-8z"/></svg><span>Estaciones</span></a>
+      <a href="#ranking"><svg viewBox="0 0 24 24"><path d="M7 21V10h4v11zm6 0V3h4v18zM1 21v-6h4v6zm18 0v-9h4v9z"/></svg><span>Aciertos</span></a>
+      <a href="#fuentes"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4v2h-2.6L14 22 10 8l-1.6 6H3z"/></svg><span>Fuentes</span></a>
       <a href="#widget"><svg viewBox="0 0 24 24"><path d="M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z"/></svg><span>Widget</span></a>
       <a href="#espacio"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.9 9h-3a15 15 0 0 0-1.3-5.6A8 8 0 0 1 18.9 11zM12 4c.9 1.2 1.8 3.7 2 7h-4c.2-3.3 1.1-5.8 2-7zM9.4 5.4A15 15 0 0 0 8.1 11h-3a8 8 0 0 1 4.3-5.6zM5.1 13h3a15 15 0 0 0 1.3 5.6A8 8 0 0 1 5.1 13zM12 20c-.9-1.2-1.8-3.7-2-7h4c-.2 3.3-1.1 5.8-2 7zm2.6-1.4a15 15 0 0 0 1.3-5.6h3a8 8 0 0 1-4.3 5.6z"/></svg><span>Espacio</span></a>
       <a href="#mapa"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg><span>Mapa</span></a>
@@ -297,6 +299,20 @@
       <div class="card panel"><b>📢 Canal oficial DMH/DINAC</b><ul id="lvFeed" class="lv-list"><li class="muted">Cargando…</li></ul></div>
       <div class="card panel"><b>🛰️ Observado ahora en aeropuertos</b><ul id="lvObs" class="lv-list"><li class="muted">Cargando…</li></ul><b>🔥 Eventos naturales (NASA EONET)</b><ul id="lvEvents" class="lv-list"><li class="muted">Cargando…</li></ul></div>
       <div class="card panel"><b>🔔 Alarmas en este celular</b><p class="muted small">Te avisamos <b>aunque la app esté cerrada</b> cuando la DMH publica un aviso o boletín especial, o cuando estimamos un peligro alto para tu zona (hasta 72 h antes). Revisamos cada 5 minutos. Llega como notificación con el sonido de tu teléfono; necesita conexión y que no bloquees las notificaciones. En iPhone: iOS 16.4+ y la app agregada a la pantalla de inicio. No garantiza cobertura: seguí también a la DMH.</p><button class="btn-primary" id="ntToggle">Activar alarmas</button><button class="btn-primary em-ghost" id="ntTest" hidden>Enviar prueba</button><small id="ntState" class="muted"></small>
+        <details class="nt-prefs"><summary>Elegir qué alarmas recibir y horario de silencio</summary>
+          <div class="nt-types">
+            <label><input type="checkbox" value="o" checked disabled> Avisos oficiales DMH (siempre)</label>
+            <label><input type="checkbox" value="l" checked> ⚡ Rayos cerca (satélite, ~25–35 min de demora)</label>
+            <label><input type="checkbox" value="s" checked> Tormentas fuertes</label>
+            <label><input type="checkbox" value="r" checked> Lluvia intensa</label>
+            <label><input type="checkbox" value="w" checked> Viento fuerte</label>
+            <label><input type="checkbox" value="h" checked> Calor extremo</label>
+            <label><input type="checkbox" value="c" checked> Frío / heladas</label>
+          </div>
+          <label class="wg-f">Horario de silencio<select id="ntQuiet"><option value="">Sin silencio</option><option value="22-6">22:00 a 06:00</option><option value="23-6">23:00 a 06:00</option><option value="0-6">00:00 a 06:00</option><option value="23-7">23:00 a 07:00</option></select></label>
+          <small class="muted">En silencio las alarmas llegan sin sonido. Los avisos oficiales de la DMH y los rayos cerca suenan siempre.</small>
+          <button class="btn-primary em-ghost" id="ntSave">Guardar preferencias</button>
+        </details>
         <b class="lv-links-t">Organismos oficiales</b>
         <div class="lv-links">
           <a href="https://www.meteorologia.gov.py/" target="_blank" rel="noopener noreferrer">DMH · Meteorología</a>
@@ -311,10 +327,36 @@
     </div>
   </section>
 
+  <section id="estaciones" class="section reveal">
+    <div class="section-head"><div><h2>Estaciones DMH en vivo</h2><p>Mediciones reales de la red automática oficial de Paraguay</p></div><span class="al-state" id="stState" data-kind="wait">Se carga al llegar</span></div>
+    <div class="st-grid">
+      <div class="card panel" id="stRain"><b>¿Está lloviendo ahora cerca?</b><div class="muted small">Cargando…</div></div>
+      <div class="card panel" id="stRec"><b>Récords</b><div class="muted small">Cargando…</div></div>
+    </div>
+    <div class="card panel"><div id="stMap" class="st-map" role="region" aria-label="Mapa de estaciones meteorológicas DMH"></div>
+      <small class="ag-note">Cada número es la temperatura que midió la estación en su último registro (💧 = registró lluvia). Fuente: <a href="https://www.meteorologia.gov.py/emas/" target="_blank" rel="noopener noreferrer">DMH/DINAC</a>. Solo se muestran estaciones con dato de las últimas 3 h.</small>
+      <button class="btn-primary em-ghost" id="stReload">Actualizar</button></div>
+  </section>
+
+  <section id="compartir" class="section reveal">
+    <div class="section-head"><div><h2>Imagen del día para compartir</h2><p>Para WhatsApp, Facebook o estados</p></div></div>
+    <div class="card panel"><p class="muted small">Arma una imagen con el pronóstico de hoy y 3 días para la localidad elegida, y el aviso más importante si hay (marcando si es oficial de la DMH o una estimación automática).</p>
+      <div class="em-btns"><button class="btn-primary" id="shShare">📤 Compartir imagen</button><button class="btn-primary em-ghost" id="shDown">Descargar</button></div>
+      <small id="shState" class="muted"></small><canvas id="shCanvas" class="sh-canvas" hidden></canvas></div>
+  </section>
+
   <section id="ranking" class="section reveal">
-    <div class="section-head"><div><h2>Ranking público de aciertos</h2><p>Qué modelo acierta más en Paraguay, comparado cada hora con la temperatura real medida</p></div><span class="al-state" id="rkState" data-kind="wait">Se carga al llegar</span></div>
+    <div class="section-head"><div><h2>¿Qué tan bien acertamos?</h2><p>Qué modelo acierta más en Paraguay, comparado cada hora con la temperatura real medida</p></div><span class="al-state" id="rkState" data-kind="wait">Se carga al llegar</span></div>
     <div class="card panel" id="rkBox"><div class="pp-wait"><span class="spinner"></span> Esperando…</div></div>
+    <div class="card panel" id="rkZones"><b>¿Qué tan bien acertamos en cada zona?</b><div class="muted small">Cargando…</div></div>
     <div class="card panel" id="rkAlerts"><b>¿Acertaron nuestras alertas?</b><div class="muted small">Cargando…</div></div>
+  </section>
+
+  <section id="fuentes" class="section reveal">
+    <div class="section-head"><div><h2>Estado de las fuentes</h2><p>Qué datos están llegando ahora y cuáles fallan</p></div><span class="al-state" id="ssState" data-kind="wait">Se comprueba al llegar</span></div>
+    <div class="card panel"><div id="ssBox" class="ss-list"></div>
+      <small class="ag-note">Comprobación en vivo desde tu dispositivo. «Desde hace…» se cuenta desde la primera vez que este equipo vio la falla.</small>
+      <button class="btn-primary em-ghost" id="ssReload">Comprobar de nuevo</button></div>
   </section>
 
   <section id="widget" class="section reveal">
@@ -421,18 +463,21 @@
 <script type="module" src="/js/help.js?v=7"></script>
 <script type="module" src="/js/reports.js?v=1"></script>
 <script type="module" src="/js/live.js?v=1"></script>
-<script type="module" src="/js/notify.js?v=2"></script>
+<script type="module" src="/js/notify.js?v=3"></script>
 <script type="module" src="/js/ensemble.js?v=1"></script>
 <script type="module" src="/js/air.js?v=1"></script>
 <script type="module" src="/js/agro.js?v=1"></script>
 <script type="module" src="/js/emergency.js?v=2"></script>
 <script type="module" src="/js/alarm.js?v=3"></script>
 <script type="module" src="/js/lightning.js?v=2"></script>
-<script type="module" src="/js/ranking.js?v=2"></script>
+<script type="module" src="/js/ranking.js?v=3"></script>
 <script type="module" src="/js/life.js?v=1"></script>
 <script type="module" src="/js/i18n.js?v=1"></script>
 <script type="module" src="/js/radio.js?v=1"></script>
 <script type="module" src="/js/widgetgen.js?v=1"></script>
+<script type="module" src="/js/stations.js?v=1"></script>
+<script type="module" src="/js/status.js?v=1"></script>
+<script type="module" src="/js/share.js?v=1"></script>
 <script nomodule src="/js/legacy.js"></script>
 </body>
 </html>

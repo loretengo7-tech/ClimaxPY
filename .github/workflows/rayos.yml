@@ -1,0 +1,38 @@
+# CLIMA PY · rayos cerca de las ciudades (para alarmas push).
+# Lo lanza el Worker de Cloudflare cada ~10 minutos (workflow_dispatch); respaldo horario propio.
+# Escribe en la rama "rayos" (separada de "data" para no pisar la calibración).
+name: Rayos cerca (alarmas)
+
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: "7,37 * * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rayos
+  cancel-in-progress: true
+
+jobs:
+  rayos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund --silent
+      - name: Buscar rayos
+        run: node scripts/rayos.mjs salida
+      - name: Publicar en la rama rayos
+        run: |
+          cd salida
+          git init -q -b rayos
+          git config user.name "clima-py-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Rayos $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:rayos

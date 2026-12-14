@@ -1,0 +1,28 @@
+name: Prueba diaria de la página
+on:
+  schedule: [{ cron: "17 11 * * *" }]   # 08:17 de Paraguay
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm init -y >/dev/null && npm install playwright@1 && npx playwright install --with-deps chromium
+      - name: Probar climaxpy.pages.dev
+        run: node tests/smoke.mjs
+      - name: Avisar si falló
+        if: failure()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          body="La prueba automática de https://climaxpy.pages.dev falló el $(date -u +%F).
+
+          $(cat smoke-fails.txt 2>/dev/null || echo 'Ver el registro del workflow.')
+
+          Registro: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          gh issue create --repo "${{ github.repository }}" --title "⚠️ La página publicada tiene un problema ($(date -u +%F))" --body "$body"
