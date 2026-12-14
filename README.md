@@ -103,6 +103,6 @@ DMH (ríos, avisos), aviationweather.gov (METAR) y Overpass no envían CORS. Net
 - Cron con respaldo cada 3 h. `PRUEBAS-CELULAR.md`: lista de pruebas para gente con iPhone/Android.
 
 ## Copia en Cloudflare (respaldo sin límite de publicaciones)
-https://climapy.animestudio-ai.workers.dev — un Worker gratis que sirve el mismo sitio, con las mismas cabeceras de seguridad
+https://climaxpy.pages.dev — Cloudflare Pages conectado a GitHub (se publica solo en cada push). Alternativa: un Worker gratis que sirve el mismo sitio, con las mismas cabeceras de seguridad
 y un proxy mínimo (solo GET, solo METAR y DMH) en lugar de los rewrites de Netlify. Se genera con:
 `node cloudflare/build-worker.mjs <carpeta-del-sitio> worker.js` y `wrangler deploy`.
