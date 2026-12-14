@@ -177,7 +177,7 @@ async function setup(ctx, opts = {}) {
   ok((await page.$$('#agBox .ag-table tbody tr')).length >= 6 && /mm/.test(await page.textContent('#agBox .ag-bal')), 'Campo · índices (helada, pulverización, THI, balance): ' + (await page.textContent('#agBox .ag-bal b').catch(() => '?')));
   await page.screenshot({ path: OUT + '/desktop-campo.png' });
   await page.evaluate(() => (location.hash = '#' + 'emergencia', document.getElementById('emergencia').scrollIntoView()));
-  ok((await page.$$('#emNums .em-num')).length === 3 && (await page.$$('#emGuides details')).length === 4, 'Emergencia · números y guías');
+  ok((await page.$$('#emNums .em-num')).length === 4 && (await page.$$('#emGuides details')).length === 4, 'Emergencia · números y guías');
   await page.waitForFunction(() => /guardado el/.test(document.getElementById('emFc').textContent), null, { timeout: 5000 }).catch(() => {});
   ok(/guardado el/.test(await page.textContent('#emFc')), 'Emergencia · último pronóstico guardado: ' + (await page.textContent('#emFc .em-at').catch(() => '?')));
   // Rayos (GLM real), salud, escuelas, ranking, widget, idioma, radio
