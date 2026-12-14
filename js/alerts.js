@@ -183,7 +183,12 @@ function updateBanner() {
 }
 
 function setAutoState(kind, text) { const el = $("alAutoState"); el.dataset.kind = kind; el.textContent = text; }
-function setOffState(kind, text) { const el = $("alOffState"); el.dataset.kind = kind; el.textContent = text; }
+function setOffState(kind, text) {
+  const el = $("alOffState"); el.dataset.kind = kind; el.textContent = text;
+  // Estado de la fuente oficial en la cabecera ("Fuentes")
+  const h = $("dmhStatus");
+  if (h) { h.dataset.kind = kind === "warn" ? "ok" : kind; h.textContent = kind === "loading" ? "Consultando…" : kind === "error" ? "No responde ahora" : /Sin conexión/.test(text) ? "Último dato guardado" : "Conectado · avisos y ríos"; }
+}
 
 // ---------- historial (solo en este dispositivo) ----------
 function record(entries) {
