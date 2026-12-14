@@ -17,7 +17,7 @@ const nearest = (lat, lon) => CITIES.reduce((b, c) => ((c[1] - lat) ** 2 + (c[2]
 
 function cors(req) {
   const o = req.headers.get("Origin");
-  return ORIGINS.includes(o) ? { "Access-Control-Allow-Origin": o, "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", Vary: "Origin" } : {};
+  return ORIGINS.includes(o) ? { "Access-Control-Allow-Origin": o, "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, Authorization", Vary: "Origin" } : {};
 }
 const json = (req, obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json", ...cors(req) } });
 async function keyOf(endpoint) { return "s:" + [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(endpoint)))].map(b => b.toString(16).padStart(2, "0")).join(""); }
@@ -63,11 +63,73 @@ async function rainGet(req, env, url) {
   return json(req, { ok: true, reports: out.slice(0, 100) });
 }
 
+// ---------- Comprobantes de donación ----------
+// La persona sube la captura de su transferencia (achicada en su celular, sin metadatos). Se guarda en KV 90 días.
+// Solo la ve quien recibe esa donación, con su clave privada (secretos del Worker: DON_ADMIN_ANIMALES para Dame Una Pata,
+// DON_ADMIN_CLIMAPY para las metas del proyecto). El público solo ve el total CONFIRMADO por quien recibe.
+const GOALS = ["precision", "personas", "animales"];
+const DON_TTL = 90 * 86400;
+const ipHash = async (req, salt) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode((req.headers.get("CF-Connecting-IP") || "") + salt)))].slice(0, 8).map(x => x.toString(16).padStart(2, "0")).join("");
+function sameStr(a, b) { if (typeof a !== "string" || typeof b !== "string" || !a || a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
+function adminGoals(req, env) {
+  const tok = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/, "");
+  if (sameStr(tok, env.DON_ADMIN_ANIMALES || "")) return { who: "Dame Una Pata Paraguay", goals: ["animales"] };
+  if (sameStr(tok, env.DON_ADMIN_CLIMAPY || "")) return { who: "CLIMA PY", goals: ["precision", "personas"] };
+  return null;
+}
+async function donPost(req, env, text) {
+  let b; try { b = JSON.parse(text); } catch { return json(req, { error: "json" }, 400); }
+  const goal = b.goal, amt = Math.round(+b.amount);
+  if (!GOALS.includes(goal) || !(amt >= 1000 && amt <= 100000000)) return json(req, { error: "Revisá la meta y el monto." }, 400);
+  if (b.consent !== true) return json(req, { error: "Falta aceptar el envío del comprobante." }, 400);
+  if (typeof b.img !== "string" || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(b.img) || b.img.length > 700000) return json(req, { error: "La imagen no es válida." }, 400);
+  const day = new Date().toISOString().slice(0, 10), h = await ipHash(req, day + "don"), lk = "dl:" + h;
+  const n = +((await env.SUBS.get(lk)) || 0); if (n >= 5) return json(req, { error: "Llegaste al máximo de 5 comprobantes por día." }, 429);
+  const id = Date.now().toString(36) + "-" + crypto.randomUUID().slice(0, 8), key = `d:${goal}:${id}`;
+  const name = String(b.name || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 60);
+  await env.SUBS.put(key, b.img, { expirationTtl: DON_TTL, metadata: { t: Date.now(), amt, goal, st: "pend", name } });
+  await env.SUBS.put(lk, String(n + 1), { expirationTtl: 90000 });
+  return json(req, { ok: true, id });
+}
+async function donList(req, env) {
+  const a = adminGoals(req, env); if (!a) return json(req, { error: "clave incorrecta" }, 401);
+  const out = [];
+  for (const g of a.goals) { let cur; do { const r = await env.SUBS.list({ prefix: `d:${g}:`, cursor: cur }); for (const k of r.keys) if (k.metadata) out.push({ k: k.name, ...k.metadata }); cur = r.list_complete ? null : r.cursor; } while (cur); }
+  out.sort((x, y) => y.t - x.t);
+  return json(req, { ok: true, who: a.who, items: out });
+}
+async function donImg(req, env, url) {
+  const a = adminGoals(req, env); if (!a) return json(req, { error: "clave incorrecta" }, 401);
+  const k = url.searchParams.get("k") || ""; const g = k.split(":")[1];
+  if (!/^d:[a-z]+:[\w-]+$/.test(k) || !a.goals.includes(g)) return json(req, { error: "no permitido" }, 403);
+  const img = await env.SUBS.get(k); if (!img) return json(req, { error: "no existe" }, 404);
+  return json(req, { ok: true, img });
+}
+async function donTotals(env) {
+  const tot = Object.fromEntries(GOALS.map(g => [g, { amt: 0, n: 0 }]));
+  for (const g of GOALS) { let cur; do { const r = await env.SUBS.list({ prefix: `d:${g}:`, cursor: cur }); for (const k of r.keys) if (k.metadata && k.metadata.st === "ok") { tot[g].amt += k.metadata.amt; tot[g].n++; } cur = r.list_complete ? null : r.cursor; } while (cur); }
+  return tot;
+}
+async function donState(req, env, b) {
+  const a = adminGoals(req, env); if (!a) return json(req, { error: "clave incorrecta" }, 401);
+  const k = String(b.k || ""), g = k.split(":")[1];
+  if (!/^d:[a-z]+:[\w-]+$/.test(k) || !a.goals.includes(g) || !["ok", "no", "pend"].includes(b.st)) return json(req, { error: "no permitido" }, 403);
+  const r = await env.SUBS.getWithMetadata(k); if (!r.value) return json(req, { error: "no existe" }, 404);
+  const left = Math.max(60, Math.round((r.metadata.t / 1000 + DON_TTL) - Date.now() / 1000));
+  await env.SUBS.put(k, r.value, { expirationTtl: left, metadata: { ...r.metadata, st: b.st } });
+  await env.SUBS.put("dtot", JSON.stringify({ t: Date.now(), tot: await donTotals(env) }));
+  return json(req, { ok: true });
+}
+
 async function handle(req, env) {
   const url = new URL(req.url);
   if (req.method === "OPTIONS") return new Response(null, { headers: cors(req) });
   if (!ORIGINS.includes(req.headers.get("Origin") || "")) return json(req, { error: "origen no permitido" }, 403);
   if (req.method === "GET" && url.pathname === "/lluvia") return rainGet(req, env, url);
+  if (req.method === "GET" && url.pathname === "/donaciones/total") { const d = JSON.parse((await env.SUBS.get("dtot", { cacheTtl: 60 })) || '{"tot":{}}'); return json(req, { ok: true, tot: d.tot }); }
+  if (req.method === "GET" && url.pathname === "/donaciones") return donList(req, env);
+  if (req.method === "GET" && url.pathname === "/donacion/img") return donImg(req, env, url);
+  if (req.method === "POST" && url.pathname === "/donacion") { const t = await req.text(); if (t.length > 720000) return json(req, { error: "La imagen es muy pesada." }, 413); return donPost(req, env, t); }
   if (req.method !== "POST") return json(req, { error: "método" }, 405);
   const text = await req.text();
   if (text.length > 2000) return json(req, { error: "muy grande" }, 413);
@@ -82,6 +144,7 @@ async function handle(req, env) {
     return json(req, { ok: true, city });
   }
   if (url.pathname === "/lluvia") return rainPost(req, env, b);
+  if (url.pathname === "/donacion/estado") return donState(req, env, b);
   if (url.pathname === "/unsubscribe") {
     if (typeof b.endpoint === "string") await env.SUBS.delete(await keyOf(b.endpoint));
     return json(req, { ok: true });

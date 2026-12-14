@@ -70,7 +70,7 @@ export const ANIMAL_RESCUE = { name: "Dame Una Pata Paraguay", wa: "595971111939
 // Donaciones DIRECTAS a Dame Una Pata Paraguay (asociación sin fines de lucro), datos que la organización envió el 2026-12-14.
 // El dinero va directo a ellos: CLIMA PY no intermedia.
 export const ANIMAL_DONATE = {
-  org: "Dame Una Pata Paraguay", ig: "dameunapatapy", checked: "2026-12-14",
+  org: "Dame Una Pata Paraguay", ig: "dameunapatapy", checked: "2026-12-14", wa: "595971111939",
   photos: [], // fotos que la organización autorice: { src: "/img/dup/1.jpg", alt: "descripción" }
   items: [
     ["Alias (RUC)", "80107842-3"],
@@ -79,6 +79,9 @@ export const ANIMAL_DONATE = {
     ["Billetera Personal", "0971 111 939"]
   ]
 };
+
+// WhatsApp para confirmar donaciones al proyecto (null = la persona elige el contacto al compartir).
+export const DONATE_WA = null;
 
 // Donaciones al proyecto (alias SIPAP del responsable de CLIMA PY).
 export const DONATE_ALIAS = "7536053";

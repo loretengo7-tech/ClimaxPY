@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="/css/app.css?v=4">
 <link rel="stylesheet" href="/css/alerts.css?v=1">
 <link rel="stylesheet" href="/css/platform.css?v=3">
-<link rel="stylesheet" href="/css/extras.css?v=13">
+<link rel="stylesheet" href="/css/extras.css?v=15">
 </head>
 <body data-sky="clear" class="is-loading">
 <canvas id="skyfx" aria-hidden="true"></canvas>
@@ -390,12 +390,25 @@
       <div class="dn-amts" id="dnAmts"></div>
       <input id="dnOther" class="dn-other" inputmode="numeric" maxlength="12" placeholder="Otro monto (Gs.)">
       <p class="dn-sum" id="dnSum"></p>
+      <small class="dn-tot" id="dnTot"></small>
       <div id="dnDirect" hidden></div>
       <div id="dnMine">
       <b class="dn-h">3 · Transferí al alias</b>
       <div class="dn-alias"><div><small>Alias</small><span id="dnAlias"></span></div><button class="btn-primary" id="dnCopy" type="button">📋 Copiar alias</button></div>
       <div class="dn-alias dn-c"><div><small>Concepto sugerido</small><span id="dnConcept"></span></div><button class="hp-btn" id="dnCopyC" type="button">Copiar</button></div>
       <ol class="dn-steps"><li>Abrí la app de tu banco o billetera.</li><li>Elegí <b>Transferir → a un alias</b> y pegá el alias.</li><li>Revisá el nombre del titular que te muestra tu banco, poné el monto y el concepto.</li></ol>
+      </div>
+      <div class="dn-proof" id="dnProof">
+        <b class="dn-h">4 · ¿Ya donaste? Confirmalo 📸</b>
+        <p class="muted small" id="dnProofTxt"></p>
+        <label class="dn-file"><input type="file" id="dnFile" accept="image/*"><span id="dnFileLbl">📎 Elegir captura del comprobante</span></label>
+        <img id="dnPrev" alt="Vista previa del comprobante" hidden>
+        <input id="dnPaid" class="dn-other" inputmode="numeric" maxlength="12" placeholder="Monto que transferiste (Gs.)">
+        <input id="dnName" class="dn-other" maxlength="60" placeholder="Tu nombre (opcional, para que te agradezcan)">
+        <label class="dn-ok"><input type="checkbox" id="dnConsent"> <span id="dnConsentTxt"></span></label>
+        <button class="btn-primary" id="dnSend" type="button">✅ Enviar comprobante</button>
+        <button class="link" id="dnWa" type="button">O mandalo vos por WhatsApp</button>
+        <small class="muted" id="dnProofMsg"></small>
       </div>
       <small class="muted">Donar es 100 % voluntario: no cambia lo que ves ni las alertas que recibís. CLIMA PY no procesa pagos ni guarda datos bancarios. Acá se va a publicar en qué se usa lo recaudado. ¿Sin plata? También ayudás compartiendo la app.</small>
     </div>
@@ -530,7 +543,7 @@
 <script type="module" src="/js/animals.js?v=2"></script>
 <script type="module" src="/js/rainnow.js?v=1"></script>
 <script type="module" src="/js/ia.js?v=4"></script>
-<script type="module" src="/js/donate.js?v=3"></script>
+<script type="module" src="/js/donate.js?v=5"></script>
 <script nomodule src="/js/legacy.js"></script>
 </body>
 </html>

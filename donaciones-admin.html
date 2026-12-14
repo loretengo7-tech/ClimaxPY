@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="es-PY">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>CLIMA PY · Comprobantes de donación</title>
+<link rel="icon" href="/icon.svg?v=2" type="image/svg+xml">
+<link rel="stylesheet" href="/css/da.css?v=1">
+</head>
+<body>
+<main>
+  <h1>💙 Comprobantes de donación</h1>
+  <p class="muted">Panel privado para quien recibe las donaciones. Ingresá tu clave: solo ves los comprobantes de tu meta. La clave queda guardada en esta pestaña hasta que la cierres.</p>
+  <form id="daLogin"><input id="daKey" type="password" autocomplete="off" placeholder="Clave privada" required><button>Entrar</button></form>
+  <p id="daMsg" class="muted"></p>
+  <section id="daPanel" hidden>
+    <div class="da-head"><b id="daWho"></b><span id="daSum"></span><button id="daOut" type="button">Salir</button></div>
+    <div class="da-filter"><button data-f="pend" class="on">Por revisar</button><button data-f="ok">Confirmadas</button><button data-f="no">No llegaron</button><button data-f="all">Todas</button></div>
+    <div id="daList"></div>
+  </section>
+  <p class="muted small">Cada comprobante se borra solo a los 90 días. Marcá "✅ Llegó" solo después de verlo en tu cuenta: el total confirmado se muestra en la app.</p>
+</main>
+<script type="module" src="/js/donadmin.js?v=1"></script>
+</body>
+</html>

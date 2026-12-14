@@ -237,3 +237,19 @@ a.disabled,button.disabled{opacity:.45;pointer-events:auto;cursor:not-allowed}
 .dup-pics figure{margin:0;background:#fff;border-radius:16px;padding:6px;box-shadow:0 4px 0 #f3a50f}
 .dup-pics img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;display:block}
 .dup-pics figcaption{font-size:12px;color:#5a1730;padding:4px 2px 0}
+/* Confirmación de donación con captura */
+.dn-proof{margin-top:16px;padding:14px;border-radius:16px;border:1px solid var(--line2);background:rgba(255,255,255,.03);display:flex;flex-direction:column;gap:10px}
+.dn-proof .dn-h{margin:0}
+.dn-file{display:block;cursor:pointer}
+.dn-file input{position:absolute;opacity:0;width:1px;height:1px}
+.dn-file span{display:block;text-align:center;padding:14px;border-radius:14px;border:2px dashed #8ae4e9;font-weight:800}
+.dn-file input:focus-visible+span{outline:2px solid #8ae4e9;outline-offset:2px}
+#dnPrev{max-height:260px;max-width:100%;object-fit:contain;border-radius:12px;align-self:center}
+.dn.dup .dn-proof{background:#fff;border-color:#f3a50f}
+.dn.dup .dn-file span{border-color:#ef5b5b;color:#5a1730}
+.dn.dup #dnSend{background:#ef5b5b;color:#fff}
+.dn-ok{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.45;color:var(--muted)}
+.dn-ok input{margin-top:3px;width:20px;height:20px;flex:none}
+.dn-tot{display:block;margin-top:6px;color:#7de3a0;font-weight:700}
+.dn.dup .dn-tot{color:#1a7a3c}
+.dn.dup .dn-ok{color:#6e2a43}

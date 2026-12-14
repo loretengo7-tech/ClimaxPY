@@ -1,0 +1,11 @@
+:root{color-scheme:dark}body{margin:0;background:#06121f;color:#e8f1fb;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:24px 16px 60px}h1{font-size:24px}.muted{color:#9fb3c8}.small{font-size:13px}
+form{display:flex;gap:8px}input{flex:1;padding:12px;border-radius:12px;border:1px solid #2a4560;background:#0b1d31;color:inherit;font-size:16px}
+button{padding:10px 14px;border-radius:12px;border:1px solid #2a4560;background:#13304d;color:inherit;font-weight:700;cursor:pointer}
+.da-head{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:10px 0}.da-head span{color:#7de3a0;font-weight:700;flex:1}
+.da-filter{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.da-filter .on{background:#8ae4e9;color:#04101c}
+.da-item{border:1px solid #2a4560;border-radius:16px;padding:12px;margin-bottom:10px;background:#0b1d31}
+.da-row{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.da-amt{font-size:22px;font-weight:900}
+.da-st{font-size:13px;padding:2px 8px;border-radius:999px;background:#2a4560}.da-st.ok{background:#1f7a46}.da-st.no{background:#8a2c35}
+.da-img{max-width:100%;max-height:520px;display:block;margin:10px auto;border-radius:10px}
+.da-act{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.da-act .ok{background:#1f7a46}.da-act .no{background:#8a2c35}

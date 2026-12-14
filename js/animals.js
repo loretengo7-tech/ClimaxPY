@@ -1,7 +1,7 @@
 // ANIMALES — avisos de mascotas perdidas, encontradas o heridas (se arma el mensaje y se envía por WhatsApp
 // al rescatista verificado, o se comparte en grupos), veterinarias cercanas (OpenStreetMap) y consejos según el clima.
 // No guardamos nada en servidores: el mensaje lo envía la persona desde su propio teléfono.
-import { ANIMAL_RESCUE } from "./centers.js?v=2";
+import { ANIMAL_RESCUE } from "./centers.js?v=3";
 const $ = id => document.getElementById(id);
 const clean = s => String(s || "").replace(/[\u0000-\u001f\u007f‎‏‪-‮⁦-⁩]/g, " ").replace(/\s+/g, " ").trim().slice(0, 300);
 const A = { place: null, alerts: new Set() };
