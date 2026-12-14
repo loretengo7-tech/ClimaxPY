@@ -150,7 +150,15 @@ async function stormVars(base) {
         for (const L of [1, 2]) h.time.forEach((s, i) => { const o = {}; for (const v of vars) o[v] = h[v + "_previous_day" + L][i]; out[L].set(Date.parse(s + ":00Z"), o); });
         await sleep(1500);
       }
-      STORM_VARS = vars; return out;
+      if (!STORM_VARS) {
+        // Variables que el archivo devuelve vacías (o casi): se descartan para todo el entrenamiento.
+        const vals = [...out[1].values()];
+        const keep = vars.filter(v => vals.filter(o => num(o[v])).length >= 0.8 * vals.length);
+        console.log("  variables de tormenta con datos:", keep.join(","), "· descartadas:", vars.filter(v => !keep.includes(v)).join(",") || "ninguna");
+        if (!keep.includes("cape") || !keep.includes("precipitation")) throw new Error("variable sin datos: faltan CAPE o lluvia");
+        STORM_VARS = keep;
+      }
+      return out;
     } catch (e) {
       console.log(`  variables de tormenta [${vars.join(",")}] fallaron (${e.message.slice(0, 80)})`); out[1].clear(); out[2].clear();
       if (STORM_VARS || !/HTTP 400|invalid|Cannot|variable/i.test(e.message)) return out; // error de red/límite: no cambiar de variables
