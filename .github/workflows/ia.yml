@@ -30,7 +30,7 @@ jobs:
         run: node scripts/ia-train.mjs salida
       - name: Conservar los modelos anteriores si esta corrida no produjo uno
         run: |
-          for f in ia-model.json storm-model.json; do
+          for f in ia-model.json storm-model.json storm-hist.json.gz; do
             if [ ! -s "salida/$f" ]; then
               curl -sf "https://raw.githubusercontent.com/${{ github.repository }}/ia/$f" -o "salida/$f" && echo "Se conserva el $f anterior" || echo "No había $f anterior"
             fi

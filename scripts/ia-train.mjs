@@ -21,6 +21,11 @@ import { dayFeats, plog, predict } from "../js/stormfeats.js";
 const OUT = process.argv[2] || "ia-out";
 const MOCK = !!process.env.IA_MOCK;
 const START = "2022-01-01", PREV_START = "2024-01-01";
+// Memoria histórica de tormentas: reanálisis ERA5 (cómo estaba la atmósfera cada día) + tormentas observadas por NOAA.
+// Cada corrida agrega años más viejos (hacia HIST_FROM) y los guarda en storm-hist.json.gz (rama "ia"), así la IA
+// sigue aprendiendo semana a semana sin que cada corrida tarde más.
+const HIST_FROM = +(process.env.IA_HIST_FROM || 1990), HIST_YEARS_PER_RUN = +(process.env.IA_HIST_YEARS || 3);
+const HIST_MINUTES = +(process.env.IA_HIST_MIN || 60);
 const UA = { "User-Agent": "CLIMA-PY-ia/1.0 (GitHub Actions)" };
 const DAY = 86400e3, LOC = 3 * 3600e3; // LOC: Paraguay = UTC−3
 const iso = t => new Date(t).toISOString().slice(0, 10);
@@ -37,7 +42,7 @@ async function get(url, type = "json", tries = 6) {
       if (r.status === 404) return null;
       if (r.status === 429) { console.log("  límite de Open-Meteo: espero 70 s"); await sleep(70000); continue; } // respetar el límite gratuito
       if (!r.ok) throw new Error("HTTP " + r.status + " " + url.slice(0, 90));
-      return type === "json" ? await r.json() : type === "text" ? await r.text() : Buffer.from(await r.arrayBuffer());
+      return type === "json" ? await r.json() : type === "text" ? await r.text() : Buffer.from(await r.arrayBuffer()); // "buf" → binario
     } catch (e) { last = e; await sleep(4000 * (i + 1)); }
   }
   throw last;
@@ -64,9 +69,8 @@ async function stations() {
 
 // ---------- 2. Observaciones NOAA (global-hourly; ISD-Lite solo para datos sintéticos) ----------
 // Columnas: año mes día hora temp(×10) rocío presión dirViento velViento cielo lluvia1h lluvia6h  (-9999 = falta)
-async function obs(st) {
+async function obs(st, y0 = +START.slice(0, 4), y1 = new Date().getUTCFullYear()) {
   const m = new Map(); // epoch-hora UTC → {t, p6}
-  const y0 = +START.slice(0, 4), y1 = new Date().getUTCFullYear();
   for (let y = y0; y <= y1; y++) {
     if (MOCK) { parseLite(mockIsd(st, y), m); continue; }
     // NOAA NCEI "global-hourly" (ISD completo en CSV): TMP = "+0253,1" (°C×10, calidad); AA1 = "06,0012,9,1" (horas, mm×10)
@@ -167,6 +171,7 @@ async function stormVars(base) {
   return out;
 }
 let STORM_VARS = null;
+const NO_STORM = new Set();
 
 // ---------- 4. Modelo ----------
 // Variables: [1, pronóstico, sen/cos hora, sen/cos 2·hora, sen/cos día del año, pronóstico·sen hora, pronóstico·cos hora]
@@ -254,7 +259,7 @@ for (const st of sts) {
       for (const L of [1, 2]) {
         const x = stormDays(st, o, sv[L]);
         // Estaciones que nunca reportan tormenta (automáticas sin sensor de rayos/truenos) darían etiquetas falsas de "no hubo": se excluyen.
-        if (x.length && x.filter(d => d.y).length / x.length < 0.02) { if (L === 1) console.log(`  ${st.name}: casi nunca reporta tormentas (${x.filter(d => d.y).length}/${x.length}): se excluye`); dd.push(0); continue; }
+        if (x.length && x.filter(d => d.y).length / x.length < 0.02) { NO_STORM.add(st.id); if (L === 1) console.log(`  ${st.name}: casi nunca reporta tormentas (${x.filter(d => d.y).length}/${x.length}): se excluye`); dd.push(0); continue; }
         allS[L].push(...x); dd.push(x.length);
       }
       console.log(`- ${st.name} (vecina, solo tormentas): ${nT} obs · días D1 ${dd[0]}, tormentas ${allS[1].slice(-dd[0]).filter(x => x.y).length}`);
@@ -279,8 +284,9 @@ for (const L of [0, 1, 2]) {
   const g = fitEval(allP[L]); if (g) result.global[L] = g;
   const r = rainFit(allR[L]); if (r) result.rain[L] = r;
 }
-const storm = { updated: result.updated, vars: STORM_VARS, leads: {}, truth: "Día (hora de Paraguay) con tormenta reportada por la estación: código de tiempo presente o METAR con TS/VCTS (NOAA global-hourly)", sources: ["NOAA NCEI Global Hourly (ISD)", "Open-Meteo Previous Runs API"] };
-for (const L of [1, 2]) { const m = stormFit(allS[L]); if (m) storm.leads[L] = m; console.log(`Tormenta D${L}:`, m ? m.method + " " + JSON.stringify(m.valBrier) + " " + m.testScope + " " + JSON.stringify(m.test) + " · todas: " + JSON.stringify(m.testAll) : "sin datos suficientes (" + allS[L].length + " días)"); }
+const hist = await history(sts);
+const storm = { updated: result.updated, vars: STORM_VARS, leads: {}, truth: "Día (hora de Paraguay) con tormenta reportada por la estación: código de tiempo presente o METAR con TS/VCTS (NOAA global-hourly)", sources: ["NOAA NCEI Global Hourly (ISD)", "Open-Meteo Previous Runs API", "Open-Meteo Historical Weather API (ERA5)"] };
+for (const L of [1, 2]) { const m = stormFit(allS[L], hist); if (m) storm.leads[L] = m; console.log(`Tormenta D${L}:`, m ? m.method + " " + JSON.stringify(m.valBrier) + " " + m.testScope + " " + JSON.stringify(m.test) + " · todas: " + JSON.stringify(m.testAll) : "sin datos suficientes (" + allS[L].length + " días)"); }
 fs.mkdirSync(OUT, { recursive: true });
 if (Object.keys(storm.leads).length) fs.writeFileSync(path.join(OUT, "storm-model.json"), JSON.stringify(storm));
 const all = result.stations.flatMap(s => Object.values(s.leads).filter(m => m.use));
@@ -291,6 +297,63 @@ console.log("Global:", JSON.stringify(Object.fromEntries(Object.entries(result.g
 console.log("Lluvia:", JSON.stringify(Object.fromEntries(Object.entries(result.rain).map(([L, m]) => [L, [m.brierRaw, m.brierClim, m.brierIA, m.use]]))));
 console.log("Resumen:", JSON.stringify(result.summary));
 if (!result.stations.length) { console.error("Sin estaciones utilizables: no se publica."); process.exit(1); }
+
+// ---------- Memoria histórica de tormentas (crece en cada corrida) ----------
+// Cada fila es un día en una estación: lo que mostraba el reanálisis ERA5 (CAPE, lluvia, etc.) y si la estación
+// reportó tormenta. ERA5 no es un pronóstico, así que el entrenamiento la usa solo si mejora la validación con
+// pronósticos reales (ver stormFit); la prueba final siempre es con pronósticos reales.
+async function loadHist() {
+  let buf = null;
+  try {
+    if (process.env.IA_HIST_IN) buf = fs.existsSync(process.env.IA_HIST_IN) ? fs.readFileSync(process.env.IA_HIST_IN) : null;
+    else if (!MOCK && process.env.GITHUB_REPOSITORY) buf = await get(`https://raw.githubusercontent.com/${process.env.GITHUB_REPOSITORY}/ia/storm-hist.json.gz`, "buf", 3);
+  } catch (e) { console.log("  memoria histórica: no se pudo leer la anterior (" + e.message.slice(0, 80) + ")"); }
+  if (!buf) return { vars: null, done: {}, rows: [] };
+  try { return JSON.parse(zlib.gunzipSync(buf).toString()); } catch (e) { console.log("  memoria histórica dañada: se empieza de cero"); return { vars: null, done: {}, rows: [] }; }
+}
+async function era5(st, y) {
+  const m = new Map();
+  if (MOCK) { for (let t = Date.UTC(y, 0, 1); t < Date.UTC(y + 1, 0, 1); t += 3600e3) m.set(t, { cape: 3000 * Math.max(0, stormMock(t) + 0.1 * Math.sin(t / 1.7e6)), precipitation: stormMock(t) > 0.5 ? 2 : 0 }); return m; }
+  const j = await get(`https://archive-api.open-meteo.com/v1/archive?latitude=${st.lat}&longitude=${st.lon}&timezone=GMT&models=era5&start_date=${y}-01-01&end_date=${y}-12-31&hourly=${STORM_VARS.join(",")}`, "json", 4);
+  if (!j || j.error || !j.hourly) throw new Error("ERA5 sin datos: " + JSON.stringify(j && (j.reason || j)).slice(0, 100));
+  const h = j.hourly;
+  for (const v of STORM_VARS) if (!h[v] || h[v].filter(num).length < 0.8 * h.time.length) throw new Error("ERA5 no trae " + v);
+  h.time.forEach((s, i) => { const o = {}; for (const v of STORM_VARS) o[v] = h[v][i]; m.set(Date.parse(s + ":00Z"), o); });
+  return m;
+}
+function enc(d) { return [Math.round((d.t - LOC) / DAY), d.y, d.core ? 1 : 0, +d.proxy.toFixed(4), ...d.x.map(v => +v.toFixed(4))]; }
+function dec(r) { return ({ t: r[0] * DAY + LOC, y: r[1], core: !!r[2], proxy: r[3], x: r.slice(4), hist: 1 }); }
+async function history(sts) {
+  if (!STORM_VARS) { console.log("Memoria histórica: sin variables de tormenta en esta corrida, se omite"); return []; }
+  const H = await loadHist();
+  if (H.vars && H.vars.join() !== STORM_VARS.join()) { console.log(`Memoria histórica: cambiaron las variables (${H.vars} → ${STORM_VARS}), se rearma`); H.rows = []; H.done = {}; }
+  H.vars = STORM_VARS;
+  const yTop = +PREV_START.slice(0, 4) - 1, deadline = Date.now() + HIST_MINUTES * 60e3;
+  let added = 0, years = 0, stop = null;
+  const usable = sts.filter(st => !NO_STORM.has(st.id));
+  for (let pass = 0; pass < HIST_YEARS_PER_RUN && !stop; pass++) {
+    for (const st of usable) {
+      if (Date.now() > deadline) { stop = "se acabó el tiempo de esta corrida"; break; }
+      const done = H.done[st.id] || (H.done[st.id] = []);
+      let y = yTop; while (y >= HIST_FROM && done.includes(y)) y--;
+      if (y < HIST_FROM) continue;
+      try {
+        const o = await obs(st, y, y);
+        if (o.size < 300) { done.push(y); continue; } // la estación no tiene ese año en NOAA
+        const e = await era5(st, y), rows = stormDays(st, o, e);
+        const nDays = new Set([...o.keys()].map(t => Math.floor((t - LOC) / DAY))).size;
+        if (!rows.length && nDays > 60) throw new Error(`ERA5 no permitió armar días (${nDays} días con reportes)`);
+        if (rows.length && rows.filter(r => r.y).length / rows.length < 0.01) { console.log(`  ${st.name} ${y}: casi sin tormentas reportadas, no se usa`); done.push(y); continue; }
+        H.rows.push(...rows.map(enc)); done.push(y); added += rows.length; years++;
+      } catch (e) { stop = `${st.name} ${y}: ${e.message.slice(0, 120)}`; break; }
+    }
+  }
+  const allDone = Object.values(H.done).flat(), oldest = allDone.length ? Math.min(...allDone) : null;
+  console.log(`Memoria histórica: +${added} días (${years} estación-años) en esta corrida · total ${H.rows.length} días · hasta ${oldest ?? "-"}${stop ? " · se frenó: " + stop : ""}`);
+  fs.mkdirSync(OUT, { recursive: true });
+  fs.writeFileSync(path.join(OUT, "storm-hist.json.gz"), zlib.gzipSync(JSON.stringify(H), { level: 9 }));
+  return H.rows.map(dec);
+}
 
 // ---------- Tormentas: regresión logística sobre días ----------
 // Un "día" = 00–24 h de Paraguay (UTC−3). Se usa solo si la estación reportó al menos 6 veces ese día.
@@ -323,38 +386,52 @@ function auc(ps, ys) {
 }
 function cats(ps, ys, thr) { let a = 0, b = 0, c = 0; ps.forEach((p, i) => { if (p >= thr && ys[i]) a++; else if (p >= thr) b++; else if (ys[i]) c++; }); return { pod: a / (a + c || 1), far: b / (a + b || 1), csi: a / (a + b + c || 1), hits: a, falseAlarms: b, misses: c }; }
 // Gradient boosting (árboles de profundidad 2, pérdida logística, paso de Newton).
+// Usa histogramas: cada variable se discretiza una vez en ≤ bins cortes (cuantiles), y cada división se busca
+// en una sola pasada. Así entrena con cientos de miles de días (la memoria histórica) en segundos.
 function gbm(X, y, { M = 200, lr = 0.08, minLeaf = 40, bins = 24 } = {}) {
   const n = X.length, k = X[0].length;
   const base = y.reduce((a, b) => a + b, 0) / n, f0 = Math.log((base + 1e-6) / (1 - base + 1e-6));
-  // umbrales candidatos por variable (cuantiles)
-  const cand = Array.from({ length: k }, (_, j) => { const v = X.map(x => x[j]).sort((a, b) => a - b); const t = new Set(); for (let q = 1; q < bins; q++) t.add(v[Math.floor(q / bins * (n - 1))]); return [...t]; });
-  const F = new Float64Array(n).fill(f0), trees = [];
-  const leaf = (idx, g, h) => { let G = 0, H = 0; for (const i of idx) { G += g[i]; H += h[i]; } return G / (H + 1); };
-  function split(idx, g, h) {
+  const cuts = [], B = [];
+  for (let j = 0; j < k; j++) {
+    const v = X.map(x => x[j]).sort((a, b) => a - b), t = new Set();
+    for (let q = 1; q < bins; q++) t.add(v[Math.floor(q / bins * (n - 1))]);
+    const ts = [...t].sort((a, b) => a - b); cuts.push(ts);
+    const bj = new Uint8Array(n);
+    for (let i = 0; i < n; i++) { const x = X[i][j]; let lo = 0, hi = ts.length; while (lo < hi) { const md = (lo + hi) >> 1; if (x <= ts[md]) hi = md; else lo = md + 1; } bj[i] = lo; } // bin = primer corte ≥ x
+    B.push(bj);
+  }
+  const F = new Float64Array(n).fill(f0), trees = [], g = new Float64Array(n), h = new Float64Array(n);
+  const leaf = idx => { let G = 0, H = 0; for (const i of idx) { G += g[i]; H += h[i]; } return G / (H + 1); };
+  function split(idx) {
     let best = null, Gt = 0, Ht = 0; for (const i of idx) { Gt += g[i]; Ht += h[i]; }
     const base = Gt * Gt / (Ht + 1);
-    for (let j = 0; j < k; j++) for (const t of cand[j]) {
-      let GL = 0, HL = 0, nL = 0; for (const i of idx) if (X[i][j] <= t) { GL += g[i]; HL += h[i]; nL++; }
-      const nR = idx.length - nL; if (nL < minLeaf || nR < minLeaf) continue;
-      const gain = GL * GL / (HL + 1) + (Gt - GL) ** 2 / (Ht - HL + 1) - base;
-      if (!best || gain > best.gain) best = { f: j, t, gain };
+    for (let j = 0; j < k; j++) {
+      const nb = cuts[j].length + 1, hg = new Float64Array(nb), hh = new Float64Array(nb), hc = new Int32Array(nb), bj = B[j];
+      for (const i of idx) { const b = bj[i]; hg[b] += g[i]; hh[b] += h[i]; hc[b]++; }
+      let GL = 0, HL = 0, nL = 0;
+      for (let c = 0; c < cuts[j].length; c++) { // izquierda: x ≤ cuts[j][c]  ⇔  bin ≤ c
+        GL += hg[c]; HL += hh[c]; nL += hc[c];
+        const nR = idx.length - nL; if (nL < minLeaf || nR < minLeaf) continue;
+        const gain = GL * GL / (HL + 1) + (Gt - GL) ** 2 / (Ht - HL + 1) - base;
+        if (!best || gain > best.gain) best = { f: j, c, t: cuts[j][c], gain };
+      }
     }
     return best;
   }
+  const part = (idx, sp) => { const a = [], b = []; const bj = B[sp.f]; for (const i of idx) (bj[i] <= sp.c ? a : b).push(i); return [a, b]; };
   const all = [...Array(n).keys()];
   for (let m = 0; m < M; m++) {
-    const g = new Float64Array(n), h = new Float64Array(n);
     for (let i = 0; i < n; i++) { const p = 1 / (1 + Math.exp(-F[i])); g[i] = y[i] - p; h[i] = p * (1 - p); }
-    const s0 = split(all, g, h); if (!s0) break;
-    const L = all.filter(i => X[i][s0.f] <= s0.t), R = all.filter(i => X[i][s0.f] > s0.t);
-    const mk = idx => { const sp = split(idx, g, h); if (!sp || sp.gain <= 0) return +leaf(idx, g, h).toFixed(4); const a = idx.filter(i => X[i][sp.f] <= sp.t), b = idx.filter(i => X[i][sp.f] > sp.t); return { f: sp.f, t: +sp.t.toFixed(4), l: +leaf(a, g, h).toFixed(4), r: +leaf(b, g, h).toFixed(4) }; };
+    const s0 = split(all); if (!s0) break;
+    const [L, R] = part(all, s0);
+    const mk = idx => { const sp = split(idx); if (!sp || sp.gain <= 0) return +leaf(idx).toFixed(4); const [a, b] = part(idx, sp); return { f: sp.f, t: +sp.t.toFixed(4), l: +leaf(a).toFixed(4), r: +leaf(b).toFixed(4) }; };
     const tr = { f: s0.f, t: +s0.t.toFixed(4), l: mk(L), r: mk(R) };
     trees.push(tr);
     for (let i = 0; i < n; i++) { let nd = tr; while (typeof nd === "object") nd = X[i][nd.f] <= nd.t ? nd.l : nd.r; F[i] += lr * nd; }
   }
   return { type: "gbm", f0: +f0.toFixed(4), lr, trees };
 }
-function stormFit(S) {
+function stormFit(S, Hr = []) {
   S.sort((a, b) => a.t - b.t); if (S.length < 1500 || S.filter(s => s.y).length < 100) return null;
   const cut = S[Math.floor(S.length * 0.8)].t, tr = S.filter(s => s.t < cut), te = S.filter(s => s.t >= cut);
   // Elección del método SIN mirar la prueba: dentro del entrenamiento, el último 20 % sirve de validación.
@@ -362,12 +439,16 @@ function stormFit(S) {
   const br = (m, D) => D.reduce((a, s) => a + (predict(m, s.x) - s.y) ** 2, 0) / D.length;
   const mkLog = D => ({ type: "logit", w: logit(D.map(s => s.x), D.map(s => s.y)) });
   const cands = { logit: mkLog, gbm: D => gbm(D.map(s => s.x), D.map(s => s.y)) };
-  const valScore = {}; for (const [k, f] of Object.entries(cands)) valScore[k] = br(f(fit), val);
-  const method = Object.entries(valScore).sort((a, b) => a[1] - b[1])[0][0];
+  // Con y sin la memoria histórica (ERA5): se queda con lo que mejor anda en validación, que son solo pronósticos reales.
+  const valScore = {};
+  for (const [k, f] of Object.entries(cands)) { valScore[k] = br(f(fit), val); if (Hr.length) valScore[k + "+hist"] = br(f(Hr.concat(fit)), val); }
+  const pick = Object.entries(valScore).sort((a, b) => a[1] - b[1])[0][0], method = pick.replace("+hist", ""), withH = pick.endsWith("+hist");
+  const D = A => withH ? Hr.concat(A) : A;
+  console.log("  validación (Brier):", JSON.stringify(Object.fromEntries(Object.entries(valScore).map(([k, v]) => [k, +v.toFixed(4)]))), "→", pick);
   // umbral de aviso: máximo CSI en validación (con el modelo entrenado sin validación)
-  const mFit = cands[method](fit), pVal = val.map(s => predict(mFit, s.x)), yVal = val.map(s => s.y);
+  const mFit = cands[method](D(fit)), pVal = val.map(s => predict(mFit, s.x)), yVal = val.map(s => s.y);
   let best = [0.5, -1]; for (let th = 0.1; th <= 0.8; th += 0.02) { const c = cats(pVal, yVal, th); if (c.csi > best[1]) best = [+th.toFixed(2), c.csi]; }
-  const model = cands[method](tr), yTe = te.map(s => s.y);
+  const model = cands[method](D(tr)), yTe = te.map(s => s.y);
   const wProxy = logit(tr.map(s => [s.proxy / 10]), tr.map(s => s.y));
   const mon = Array.from({ length: 12 }, () => [0, 0]); tr.forEach(s => { const m = new Date(s.t).getUTCMonth(); mon[m][0] += s.y; mon[m][1]++; });
   const clim = s => { const [a, n] = mon[new Date(s.t).getUTCMonth()]; return (a + 1) / (n + 2); };
@@ -379,9 +460,10 @@ function stormFit(S) {
       aucIA: +(auc(pIA, y) || 0).toFixed(3), aucProxy: +(auc(pPx, y) || 0).toFixed(3), ...Object.fromEntries(Object.entries(cats(pIA, y, best[0])).map(([k, v]) => [k, +(+v).toFixed(3)])) };
   };
   const tAll = score(te), tPY = te.filter(s => s.core).length > 100 ? score(te.filter(s => s.core)) : null;
-  const final = cands[method](S);
+  const final = cands[method](D(S));
   return {
-    ...final, method, valBrier: Object.fromEntries(Object.entries(valScore).map(([k, v]) => [k, +v.toFixed(4)])), threshold: best[0], nDays: S.length, nDaysPY: S.filter(s => s.core).length, stormRate: +(S.filter(s => s.y).length / S.length).toFixed(3),
+    ...final, method, history: withH ? { days: Hr.length, storms: Hr.filter(s => s.y).length, from: iso(Math.min(...Hr.map(s => s.t))), to: iso(Math.max(...Hr.map(s => s.t))), source: "ERA5 (reanálisis) + tormentas NOAA" } : null,
+    valBrier: Object.fromEntries(Object.entries(valScore).map(([k, v]) => [k, +v.toFixed(4)])), threshold: best[0], nDays: S.length, nDaysPY: S.filter(s => s.core).length, stormRate: +(S.filter(s => s.y).length / S.length).toFixed(3),
     test: { from: iso(cut), to: iso(te[te.length - 1].t), ...(tPY || tAll) }, testScope: tPY ? "solo estaciones de Paraguay" : "todas las estaciones", testAll: tAll,
     use: (tPY || tAll).brierIA < (tPY || tAll).brierClim && (tPY || tAll).brierIA <= (tPY || tAll).brierProxy
   };
