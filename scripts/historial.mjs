@@ -81,7 +81,7 @@ if (hourPY >= 18 && !made[today] && Object.keys(airports).length) {
         for (let k = 0; k < 24; k++) hs.push(byT.get(start + k * 3600e3));
         const f = dayFeats(hs, A[i].lat, start, model.vars); if (!f) continue;
         const tgt = dayKey(start + 12 * 3600e3), e = ((pr[tgt] ||= {})[ids[i]] ||= {});
-        if (e["p" + L] === undefined) { e["p" + L] = +predict(m, f.x).toFixed(3); e["thr" + L] = m.threshold; e["use" + L] = !!m.use; }
+        if (e["p" + L] === undefined) { e["p" + L] = +predict(m, f.x).toFixed(3); e["thr" + L] = m.thrSeason ? (m.thrSeason[[9, 10, 11, 0, 1, 2].includes(new Date(start).getUTCMonth()) ? "calido" : "frio"] ?? m.threshold) : m.threshold; e["use" + L] = !!m.use; }
       }
     });
     made[today] = new Date().toISOString();

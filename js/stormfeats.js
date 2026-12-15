@@ -29,3 +29,22 @@ export function predict(m, x) {
   if (m.type === "gbm") { let z = m.f0; for (const tr of m.trees) z += m.lr * tree(tr, x); return 1 / (1 + Math.exp(-z)); }
   return plog(m.w, x);
 }
+
+// Nombre y unidad de cada variable del vector x (mismo orden que dayFeats), con la inversa para mostrar valores reales.
+export function featInfo(vars) {
+  const F = [
+    { k: "cape", n: "Energía para tormentas (CAPE máx.)", u: "J/kg", inv: x => Math.expm1(x * 8) },
+    { k: "pr", n: "Lluvia pronosticada del día", u: "mm", inv: x => Math.expm1(x * 3) },
+    { k: "prmax", n: "Lluvia máxima en una hora", u: "mm", inv: x => Math.expm1(x * 3) },
+    { k: "capepr", n: "Energía × lluvia (combinado)", u: "", inv: x => Math.expm1(x * 10) },
+    { k: "li", n: "Índice de levantamiento (mín.)", u: "", inv: x => x * 10 },
+    { k: "gust", n: "Ráfaga máxima", u: "km/h", inv: x => x * 60 },
+    { k: "rh", n: "Humedad media", u: "%", inv: x => x * 100 },
+    { k: "sin", n: "Época del año", u: "", inv: x => x },
+    { k: "cos", n: "Época del año", u: "", inv: x => x },
+    { k: "lat", n: "Ubicación (norte/sur)", u: "", inv: x => x }
+  ];
+  if (vars && vars.includes("convective_inhibition")) F.push({ k: "cin", n: "Inhibición convectiva (CIN)", u: "J/kg", inv: x => Math.expm1(x * 6) });
+  if (vars && vars.includes("total_column_integrated_water_vapour")) F.push({ k: "pw", n: "Agua precipitable", u: "mm", inv: x => x * 60 });
+  return F;
+}

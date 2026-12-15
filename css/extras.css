@@ -253,3 +253,11 @@ a.disabled,button.disabled{opacity:.45;pointer-events:auto;cursor:not-allowed}
 .dn-tot{display:block;margin-top:6px;color:#7de3a0;font-weight:700}
 .dn.dup .dn-tot{color:#1a7a3c}
 .dn.dup .dn-ok{color:#6e2a43}
+.ia-why{margin:10px 0;padding:10px 12px;border-radius:12px;background:rgba(127,214,255,.08);border:1px solid rgba(127,214,255,.25)}
+.ia-why summary{cursor:pointer;font-weight:700}
+.ia-bar{display:grid;grid-template-columns:1fr 90px 40px;align-items:center;gap:8px;font-size:.85rem;margin:4px 0}
+.ia-bar i{display:block;height:8px;border-radius:4px;background:linear-gradient(90deg,#7FD6FF,#FFC94A);min-width:4px;max-width:90px}
+.ia-bar b{text-align:right}
+.ia-tbl{width:100%;font-size:.8rem;border-collapse:collapse;margin:4px 0 8px}
+.ia-tbl td,.ia-tbl th{padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.08);text-align:left}
+.ia-tbl th{font-weight:600;opacity:.75}
