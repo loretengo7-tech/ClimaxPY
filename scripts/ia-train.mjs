@@ -388,6 +388,7 @@ function insights(model, tr, te, all, thrOf) {
   const ok = (s, j, t) => dir(j) > 0 ? s.x[j] >= t : s.x[j] <= t;
   for (let a = 0; a < top.length; a++) for (let b = a + 1; b < top.length; b++) for (const qa of [0.6, 0.75, 0.9]) for (const qb of [0.6, 0.75, 0.9]) {
     const ja = top[a], jb = top[b], ta = qv(ja, dir(ja) > 0 ? qa : 1 - qa), tb = qv(jb, dir(jb) > 0 ? qb : 1 - qb);
+    if (ta === qv(ja, dir(ja) > 0 ? 0 : 1) || tb === qv(jb, dir(jb) > 0 ? 0 : 1)) continue; // corte igual al mínimo (p. ej. lluvia ≥ 0): no filtra nada
     const hit = all.filter(s => ok(s, ja, ta) && ok(s, jb, tb)); if (hit.length < 200) continue;
     const rate = hit.filter(s => s.y).length / hit.length, cover = hit.filter(s => s.y).length / (all.filter(s => s.y).length || 1);
     const ht = te.filter(s => ok(s, ja, ta) && ok(s, jb, tb));
