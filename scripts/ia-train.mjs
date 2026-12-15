@@ -16,7 +16,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
-import { dayFeats, plog, predict } from "../js/stormfeats.js";
+import { dayFeats, plog, predict, featInfo } from "../js/stormfeats.js";
 
 const OUT = process.argv[2] || "ia-out";
 const MOCK = !!process.env.IA_MOCK;
@@ -355,6 +355,52 @@ async function history(sts) {
   return H.rows.map(dec);
 }
 
+// ---------- Ingeniería inversa del modelo ----------
+// 1) errores: en qué meses acierta, falla o da falsas alarmas (prueba);
+// 2) qué aprendió: importancia de cada variable (cuánto empeora la prueba si se mezcla esa variable al azar)
+//    y cómo es un día típico con y sin tormenta;
+// 3) tormentas pasadas: reglas simples (dos variables) que precedieron tormentas en toda la historia, con su tasa en la prueba.
+function insights(model, tr, te, all, thrOf) {
+  const F = featInfo(STORM_VARS), k = tr[0].x.length, y = te.map(s => s.y);
+  const p = te.map(s => predict(model, s.x)), brier = ps => ps.reduce((a, v, i) => a + (v - y[i]) ** 2, 0) / ps.length, b0 = brier(p);
+  // 1) errores por mes
+  const byMonth = Array.from({ length: 12 }, (_, m) => ({ m: m + 1, n: 0, storms: 0, hits: 0, falseAlarms: 0, misses: 0 }));
+  te.forEach((s, i) => { const r = byMonth[new Date(s.t).getUTCMonth()], w = p[i] >= thrOf(s); r.n++; if (s.y) r.storms++; if (w && s.y) r.hits++; else if (w) r.falseAlarms++; else if (s.y) r.misses++; });
+  // 2) importancia por permutación (semilla fija → resultado reproducible)
+  let seed = 12345; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const imp = [];
+  for (let j = 0; j < k; j++) {
+    const col = te.map(s => s.x[j]); for (let i = col.length - 1; i > 0; i--) { const r = Math.floor(rnd() * (i + 1)); [col[i], col[r]] = [col[r], col[i]]; }
+    imp.push(brier(te.map((s, i) => predict(model, s.x.map((v, jj) => jj === j ? col[i] : v)))) - b0);
+  }
+  // las dos de "época del año" (seno y coseno) se informan juntas
+  const groups = new Map(); F.forEach((f, j) => { if (j >= k) return; const g = groups.get(f.n) || { n: f.n, k: f.k, d: 0 }; g.d += Math.max(0, imp[j]); groups.set(f.n, g); });
+  const tot = [...groups.values()].reduce((a, g) => a + g.d, 0) || 1;
+  const importance = [...groups.values()].map(g => ({ k: g.k, n: g.n, share: +(g.d / tot).toFixed(3) })).sort((a, b) => b.share - a.share);
+  const med = (D, j) => { const v = D.map(s => s.x[j]).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : null; };
+  const yes = tr.filter(s => s.y), no = tr.filter(s => !s.y);
+  const profile = F.slice(0, k).map((f, j) => ({ k: f.k, n: f.n, u: f.u, storm: +f.inv(med(yes, j)).toFixed(1), calm: +f.inv(med(no, j)).toFixed(1) })).filter(f => !["sin", "cos", "lat", "capepr"].includes(f.k));
+  // 3) reglas de dos variables minadas en toda la historia; se informa también su tasa en la prueba
+  const top = importance.filter(g => !["sin", "lat", "capepr"].includes(g.k)).slice(0, 4).map(g => F.findIndex(f => f.k === g.k)).filter(j => j >= 0 && j < k);
+  const base = all.filter(s => s.y).length / all.length, rules = [];
+  const qv = (j, q) => { const v = all.map(s => s.x[j]).sort((a, b) => a - b); return v[Math.floor(q * (v.length - 1))]; };
+  const dir = j => F[j].k === "li" || F[j].k === "cin" ? -1 : 1; // índice de levantamiento y CIN: más bajo = más inestable
+  const ok = (s, j, t) => dir(j) > 0 ? s.x[j] >= t : s.x[j] <= t;
+  for (let a = 0; a < top.length; a++) for (let b = a + 1; b < top.length; b++) for (const qa of [0.6, 0.75, 0.9]) for (const qb of [0.6, 0.75, 0.9]) {
+    const ja = top[a], jb = top[b], ta = qv(ja, dir(ja) > 0 ? qa : 1 - qa), tb = qv(jb, dir(jb) > 0 ? qb : 1 - qb);
+    const hit = all.filter(s => ok(s, ja, ta) && ok(s, jb, tb)); if (hit.length < 200) continue;
+    const rate = hit.filter(s => s.y).length / hit.length, cover = hit.filter(s => s.y).length / (all.filter(s => s.y).length || 1);
+    const ht = te.filter(s => ok(s, ja, ta) && ok(s, jb, tb));
+    rules.push({ if: [[F[ja].n, dir(ja) > 0 ? "≥" : "≤", +F[ja].inv(ta).toFixed(1), F[ja].u], [F[jb].n, dir(jb) > 0 ? "≥" : "≤", +F[jb].inv(tb).toFixed(1), F[jb].u]],
+      days: hit.length, stormRate: +rate.toFixed(3), lift: +(rate / base).toFixed(2), coverStorms: +cover.toFixed(3), testDays: ht.length, testRate: ht.length >= 30 ? +(ht.filter(s => s.y).length / ht.length).toFixed(3) : null });
+  }
+  rules.sort((a, b) => b.lift * Math.sqrt(b.coverStorms) - a.lift * Math.sqrt(a.coverStorms));
+  const pick = []; for (const r of rules) { if (pick.length >= 3) break; if (pick.some(q => q.if[0][0] === r.if[0][0] && q.if[1][0] === r.if[1][0])) continue; pick.push(r); }
+  console.log("  importancia:", importance.map(g => `${g.k} ${Math.round(g.share * 100)}%`).join(", "));
+  pick.forEach(r => console.log(`  regla: ${r.if.map(c => c.join(" ")).join(" y ")} → tormenta ${Math.round(r.stormRate * 100)}% (${r.days} días; prueba ${r.testRate === null ? "-" : Math.round(r.testRate * 100) + "%"})`));
+  return { errors: { byMonth, scope: "prueba" }, importance, profile, rules: pick, baseRate: +base.toFixed(3) };
+}
+
 // ---------- Tormentas: regresión logística sobre días ----------
 // Un "día" = 00–24 h de Paraguay (UTC−3). Se usa solo si la estación reportó al menos 6 veces ese día.
 function stormDays(st, o, fmap) {
@@ -384,7 +430,8 @@ function auc(ps, ys) {
   all.forEach(([, y], i) => { rank = i + 1; if (y) sumPos += rank; });
   return (sumPos - pos.length * (pos.length + 1) / 2) / (pos.length * neg.length);
 }
-function cats(ps, ys, thr) { let a = 0, b = 0, c = 0; ps.forEach((p, i) => { if (p >= thr && ys[i]) a++; else if (p >= thr) b++; else if (ys[i]) c++; }); return { pod: a / (a + c || 1), far: b / (a + b || 1), csi: a / (a + b + c || 1), hits: a, falseAlarms: b, misses: c }; }
+function season(t) { const m = new Date(t).getUTCMonth(); return m >= 9 || m <= 2 ? "calido" : "frio"; } // oct–mar: temporada de tormentas
+function cats(ps, ys, thr) { const T = i => Array.isArray(thr) ? thr[i] : thr; let a = 0, b = 0, c = 0; ps.forEach((p, i) => { const thr = T(i); if (p >= thr && ys[i]) a++; else if (p >= thr) b++; else if (ys[i]) c++; }); return { pod: a / (a + c || 1), far: b / (a + b || 1), csi: a / (a + b + c || 1), hits: a, falseAlarms: b, misses: c }; }
 // Gradient boosting (árboles de profundidad 2, pérdida logística, paso de Newton).
 // Usa histogramas: cada variable se discretiza una vez en ≤ bins cortes (cuantiles), y cada división se busca
 // en una sola pasada. Así entrena con cientos de miles de días (la memoria histórica) en segundos.
@@ -447,7 +494,13 @@ function stormFit(S, Hr = []) {
   console.log("  validación (Brier):", JSON.stringify(Object.fromEntries(Object.entries(valScore).map(([k, v]) => [k, +v.toFixed(4)]))), "→", pick);
   // umbral de aviso: máximo CSI en validación (con el modelo entrenado sin validación)
   const mFit = cands[method](D(fit)), pVal = val.map(s => predict(mFit, s.x)), yVal = val.map(s => s.y);
-  let best = [0.5, -1]; for (let th = 0.1; th <= 0.8; th += 0.02) { const c = cats(pVal, yVal, th); if (c.csi > best[1]) best = [+th.toFixed(2), c.csi]; }
+  const bestThr = idx => { let b = [0.5, -1]; for (let th = 0.1; th <= 0.8; th += 0.02) { const c = cats(idx.map(i => pVal[i]), idx.map(i => yVal[i]), th); if (c.csi > b[1]) b = [+th.toFixed(2), c.csi]; } return b; };
+  const best = bestThr(val.map((_, i) => i));
+  // Análisis de errores → umbral por temporada (cálida/fría), elegido en validación; se adopta solo si mejora el CSI.
+  const thrS = {}; for (const z of ["calido", "frio"]) { const idx = val.map((s, i) => season(s.t) === z ? i : -1).filter(i => i >= 0); thrS[z] = idx.filter(i => yVal[i]).length >= 20 ? bestThr(idx)[0] : best[0]; }
+  const csiS = cats(pVal, yVal, val.map(s => thrS[season(s.t)])).csi, useS = csiS > best[1] + 0.005;
+  const thrOf = s => useS ? thrS[season(s.t)] : best[0];
+  console.log(`  umbral: único ${best[0]} (CSI val ${best[1].toFixed(3)}) · por temporada ${JSON.stringify(thrS)} (CSI val ${csiS.toFixed(3)}) → ${useS ? "por temporada" : "único"}`);
   const model = cands[method](D(tr)), yTe = te.map(s => s.y);
   const wProxy = logit(tr.map(s => [s.proxy / 10]), tr.map(s => s.y));
   const mon = Array.from({ length: 12 }, () => [0, 0]); tr.forEach(s => { const m = new Date(s.t).getUTCMonth(); mon[m][0] += s.y; mon[m][1]++; });
@@ -457,12 +510,14 @@ function stormFit(S, Hr = []) {
     const brier = ps => ps.reduce((a, p, i) => a + (p - y[i]) ** 2, 0) / ps.length;
     const bIA = brier(pIA), bCl = brier(pCl), bPx = brier(pPx);
     return { n: D.length, storms: y.filter(Boolean).length, brierIA: +bIA.toFixed(4), brierClim: +bCl.toFixed(4), brierProxy: +bPx.toFixed(4), bssVsClim: +(1 - bIA / bCl).toFixed(3),
-      aucIA: +(auc(pIA, y) || 0).toFixed(3), aucProxy: +(auc(pPx, y) || 0).toFixed(3), ...Object.fromEntries(Object.entries(cats(pIA, y, best[0])).map(([k, v]) => [k, +(+v).toFixed(3)])) };
+      aucIA: +(auc(pIA, y) || 0).toFixed(3), aucProxy: +(auc(pPx, y) || 0).toFixed(3), ...Object.fromEntries(Object.entries(cats(pIA, y, D.map(thrOf))).map(([k, v]) => [k, +(+v).toFixed(3)])) };
   };
   const tAll = score(te), tPY = te.filter(s => s.core).length > 100 ? score(te.filter(s => s.core)) : null;
   const final = cands[method](D(S));
+  const why = insights(model, D(tr), tPY ? te.filter(s => s.core) : te, D(S), thrOf);
   return {
     ...final, method, history: withH ? { days: Hr.length, storms: Hr.filter(s => s.y).length, from: iso(Math.min(...Hr.map(s => s.t))), to: iso(Math.max(...Hr.map(s => s.t))), source: "ERA5 (reanálisis) + tormentas NOAA" } : null,
+    thrSeason: useS ? thrS : null, ...why,
     valBrier: Object.fromEntries(Object.entries(valScore).map(([k, v]) => [k, +v.toFixed(4)])), threshold: best[0], nDays: S.length, nDaysPY: S.filter(s => s.core).length, stormRate: +(S.filter(s => s.y).length / S.length).toFixed(3),
     test: { from: iso(cut), to: iso(te[te.length - 1].t), ...(tPY || tAll) }, testScope: tPY ? "solo estaciones de Paraguay" : "todas las estaciones", testAll: tAll,
     use: (tPY || tAll).brierIA < (tPY || tAll).brierClim && (tPY || tAll).brierIA <= (tPY || tAll).brierProxy

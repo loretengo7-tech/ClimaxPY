@@ -3,7 +3,7 @@
 // al pronóstico actual de Open-Meteo, y la ajusta con la medición más reciente de una estación DMH cercana.
 // Muestra siempre lado a lado el modelo original y la IA, y cuánto mejoró la IA en una prueba con datos que no vio.
 // Si algo falla, la sección lo dice y el resto de la app sigue igual.
-import { dayFeats, predict } from "./stormfeats.js?v=2";
+import { dayFeats, predict, featInfo } from "./stormfeats.js?v=3";
 const MODEL_URL = "https://raw.githubusercontent.com/loretengo7-tech/ClimaxPY/ia/ia-model.json";
 const STORM_URL = "https://raw.githubusercontent.com/loretengo7-tech/ClimaxPY/ia/storm-model.json";
 const VER_URL = "https://raw.githubusercontent.com/loretengo7-tech/ClimaxPY/hist/verificacion.json";
@@ -85,14 +85,14 @@ async function stormHtml(p, H) {
       const start = todayStart + L * DAY, hs = [];
       for (let k = 0; k < 24; k++) { const h = byT.get(start + k * 3600e3); hs.push(h ? Object.fromEntries((S.vars || []).map(v => [v, h[v]])) : null); }
       const f = dayFeats(hs, p.lat, start, S.vars); if (!f) continue;
-      const pr = predict(m, f.x), warn = pr >= m.threshold;
-      rows.push(`<div class="ia-st ${warn ? "ia-warn" : ""}"><small>${L === 1 ? "Mañana" : "Pasado mañana"} (${new Date(start + 12 * 3600e3).toLocaleDateString("es-PY", { weekday: "long", day: "numeric", timeZone: "America/Asuncion" })})</small><b>${Math.round(pr * 100)}%</b><span>${warn ? "⚠️ Aviso IA de tormenta" : pr >= m.threshold * 0.6 ? "Posible" : "Poco probable"}</span></div>`);
+      const thr = thrFor(m, start), pr = predict(m, f.x), warn = pr >= thr; if (L === 1) I.fx = f.x;
+      rows.push(`<div class="ia-st ${warn ? "ia-warn" : ""}"><small>${L === 1 ? "Mañana" : "Pasado mañana"} (${new Date(start + 12 * 3600e3).toLocaleDateString("es-PY", { weekday: "long", day: "numeric", timeZone: "America/Asuncion" })})</small><b>${Math.round(pr * 100)}%</b><span>${warn ? "⚠️ Aviso IA de tormenta" : pr >= thr * 0.6 ? "Posible" : "Poco probable"}</span></div>`);
     }
     if (!rows.length) return `<div class="muted small">⛈️ La IA de tormentas todavía no superó su prueba de precisión, así que no la mostramos.</div>`;
     const t = (S.leads[1] || S.leads[2]).test, v = I.ver && I.ver.leads && I.ver.leads[1];
     return `<div class="ia-sub">⛈️ Probabilidad de tormenta (día con rayos/truenos)</div><div class="ia-storm">${rows.join("")}</div>
       <div class="ia-proof">📊 <b>Prueba</b> (${esc(t.from)} a ${esc(t.to)}, ${t.n.toLocaleString("es-PY")} días-estación ${S.leads[1] && S.leads[1].testScope === "solo estaciones de Paraguay" ? "en Paraguay " : ""}que la IA no vio): avisó con 24 h el <b>${Math.round(t.pod * 100)}%</b> de los días con tormenta; <b>${Math.round(t.far * 100)}%</b> de sus avisos fueron falsas alarmas. Puntaje Brier ${t.brierIA} (promedio histórico: ${t.brierClim}; regla simple inestabilidad×lluvia: ${t.brierProxy}).${S.leads[1].history ? ` Además aprendió de <b>${S.leads[1].history.days.toLocaleString("es-PY")}</b> días históricos (${esc(S.leads[1].history.from.slice(0, 4))}–${esc(S.leads[1].history.to.slice(0, 4))}, reanálisis ERA5 + tormentas observadas).` : ""}
-      ${v && v.days ? `<br>📒 <b>Registro en vivo</b> desde ${esc(v.from)}: ${v.days} días-aeropuerto, ${v.hits} tormentas avisadas, ${v.misses} sin aviso, ${v.falseAlarms} falsas alarmas.` : `<br>📒 El registro en vivo de aciertos empezó ahora: cada día se guarda el pronóstico y se compara con lo que reportan los aeropuertos.`}</div>`;
+      ${v && v.days ? `<br>📒 <b>Registro en vivo</b> desde ${esc(v.from)}: ${v.days} días-aeropuerto, ${v.hits} tormentas avisadas, ${v.misses} sin aviso, ${v.falseAlarms} falsas alarmas.` : `<br>📒 El registro en vivo de aciertos empezó ahora: cada día se guarda el pronóstico y se compara con lo que reportan los aeropuertos.`}</div>${whyHtml(S)}`;
   } catch (_) { return ""; }
 }
 
@@ -150,3 +150,28 @@ function init() {
   setInterval(() => { if (!document.hidden) { I.busy = false; run(); } }, 30 * 6e4);
 }
 try { init(); } catch (_) {}
+
+// Umbral de aviso: por temporada (cálida oct–mar / fría abr–sep) si el entrenamiento lo adoptó tras analizar sus errores.
+function thrFor(m, t) { if (!m.thrSeason) return m.threshold; const mo = new Date(t).getUTCMonth(); return m.thrSeason[mo >= 9 || mo <= 2 ? "calido" : "frio"] ?? m.threshold; }
+const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+const fmt = v => Math.abs(v) >= 100 ? Math.round(v).toLocaleString("es-PY") : (+v.toFixed(1)).toLocaleString("es-PY");
+// "Cómo piensa la IA": qué aprendió, cómo viene mañana frente a un día típico de tormenta, señales de tormentas pasadas y dónde se equivoca.
+function whyHtml(S) {
+  const m = S.leads[1]; if (!m || !m.importance) return "";
+  const F = featInfo(S.vars), imp = m.importance.filter(g => g.share >= 0.02).slice(0, 5);
+  const bars = imp.map(g => `<div class="ia-bar"><span>${esc(g.n)}</span><i style="width:${Math.round(g.share * 100)}%"></i><b>${Math.round(g.share * 100)}%</b></div>`).join("");
+  let today = "";
+  if (I.fx && m.profile) today = m.profile.filter(p => ({ cape: "cape", pr: "precipitation", gust: "wind_gusts_10m", rh: "relative_humidity_2m" })[p.k] && (S.vars || []).includes(({ cape: "cape", pr: "precipitation", gust: "wind_gusts_10m", rh: "relative_humidity_2m" })[p.k])).map(p => { const j = F.findIndex(f => f.k === p.k); if (j < 0 || j >= I.fx.length) return ""; const v = F[j].inv(I.fx[j]);
+    return `<tr><td>${esc(p.n)}</td><td><b>${fmt(v)}</b> ${esc(p.u)}</td><td>${fmt(p.storm)} ${esc(p.u)}</td><td>${fmt(p.calm)} ${esc(p.u)}</td></tr>`; }).join("");
+  const rules = (m.rules || []).map(r => `<li>Si ${r.if.map(c => `${esc(c[0].charAt(0).toLowerCase() + c[0].slice(1))} ${c[1]} ${fmt(c[2])} ${esc(c[3])}`).join(" y ")}: hubo tormenta el <b>${Math.round(r.stormRate * 100)}%</b> de ${r.days.toLocaleString("es-PY")} días${r.testRate !== null ? ` (en la prueba: ${Math.round(r.testRate * 100)}%)` : ""}. Normalmente: ${Math.round(m.baseRate * 100)}%.</li>`).join("");
+  const bm = ((m.errors && m.errors.byMonth) || []).filter(r => r.n >= 20);
+  const fa = bm.filter(r => r.falseAlarms).sort((a, b) => b.falseAlarms / b.n - a.falseAlarms / a.n).slice(0, 2).map(r => MES[r.m - 1]);
+  const mi = bm.filter(r => r.misses).sort((a, b) => b.misses / b.n - a.misses / a.n).slice(0, 2).map(r => MES[r.m - 1]);
+  const h = m.history ? `${m.history.days.toLocaleString("es-PY")} días históricos (${esc(m.history.from.slice(0, 4))}–${esc(m.history.to.slice(0, 4))}) + ` : "";
+  return `<details class="ia-why"><summary>🔍 Cómo piensa la IA</summary>
+    <p class="muted small">Aprendió de ${h}${m.nDays.toLocaleString("es-PY")} días-estación con pronósticos reales. Esto es lo que más mira (cuánto empeora si le sacamos cada dato):</p>${bars}
+    ${today ? `<p class="muted small">Mañana en tu zona, comparado con un día típico:</p><table class="ia-tbl"><tr><th></th><th>Mañana</th><th>Con tormenta</th><th>Sin tormenta</th></tr>${today}</table>` : ""}
+    ${rules ? `<p class="muted small">Señales que precedieron tormentas en el pasado:</p><ul class="small">${rules}</ul>` : ""}
+    ${fa.length || mi.length ? `<p class="muted small">Dónde se equivoca más (prueba): ${fa.length ? `falsas alarmas en ${fa.join(" y ")}` : ""}${fa.length && mi.length ? "; " : ""}${mi.length ? `tormentas sin aviso en ${mi.join(" y ")}` : ""}.${m.thrSeason ? " Por eso usa un umbral distinto en la temporada cálida y en la fría." : ""}</p>` : ""}
+    <p class="muted small">Son estadísticas de pruebas, no una garantía. Ante una alerta oficial, seguí a la DMH.</p></details>`;
+}
