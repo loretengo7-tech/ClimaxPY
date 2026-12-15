@@ -22,7 +22,7 @@ const OUT = process.argv[2] || "ia-out";
 const MOCK = !!process.env.IA_MOCK;
 const START = "2022-01-01", PREV_START = "2024-01-01";
 // Memoria histórica de tormentas: reanálisis ERA5 (cómo estaba la atmósfera cada día) + tormentas observadas por NOAA.
-// Cada corrida agrega años más viejos (hacia HIST_FROM) y los guarda en storm-hist.json.gz (rama "ia"), así la IA
+// Cada corrida (diaria) agrega años más viejos (hacia HIST_FROM) y los guarda en storm-hist.json.gz (rama "ia"), así la IA
 // sigue aprendiendo semana a semana sin que cada corrida tarde más.
 const HIST_FROM = +(process.env.IA_HIST_FROM || 1990), HIST_YEARS_PER_RUN = +(process.env.IA_HIST_YEARS || 3);
 const HIST_MINUTES = +(process.env.IA_HIST_MIN || 60);

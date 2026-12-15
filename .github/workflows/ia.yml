@@ -4,7 +4,7 @@ name: Pronóstico IA (entrenamiento)
 
 on:
   schedule:
-    - cron: "41 7 * * 1"   # lunes 04:41 hora PY: reentrena con la semana nueva
+    - cron: "41 7 * * *"   # todos los días 04:41 hora PY: suma más historia y reentrena
   push:
     branches: [claude/clima-py-v9]
     paths: ["scripts/ia-train.mjs", ".github/workflows/ia.yml"]
