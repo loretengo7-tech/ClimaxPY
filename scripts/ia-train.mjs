@@ -311,15 +311,31 @@ async function loadHist() {
   if (!buf) return { vars: null, done: {}, rows: [] };
   try { return JSON.parse(zlib.gunzipSync(buf).toString()); } catch (e) { console.log("  memoria histórica dañada: se empieza de cero"); return { vars: null, done: {}, rows: [] }; }
 }
+// Fuente histórica de la atmósfera: se prueban varias de Open-Meteo y se usa la primera que trae TODAS las variables
+// de tormenta (algunos archivos, como ERA5, no traen CAPE). Se recuerda la que anduvo para no gastar consultas.
+const HIST_SRC = [
+  { n: "ERA5 (ecmwf_ifs)", u: "https://archive-api.open-meteo.com/v1/archive", m: "ecmwf_ifs", from: 2017 },
+  { n: "ERA5", u: "https://archive-api.open-meteo.com/v1/archive", m: "era5", from: 1940 },
+  { n: "ERA5 seamless", u: "https://archive-api.open-meteo.com/v1/archive", m: "era5_seamless", from: 1940 },
+  { n: "pronóstico histórico (día 0)", u: "https://historical-forecast-api.open-meteo.com/v1/forecast", m: null, from: 2022 }
+];
+const srcOk = new Map(); // nombre → true/false
 async function era5(st, y) {
   const m = new Map();
   if (MOCK) { for (let t = Date.UTC(y, 0, 1); t < Date.UTC(y + 1, 0, 1); t += 3600e3) m.set(t, { cape: 3000 * Math.max(0, stormMock(t) + 0.1 * Math.sin(t / 1.7e6)), precipitation: stormMock(t) > 0.5 ? 2 : 0 }); return m; }
-  const j = await get(`https://archive-api.open-meteo.com/v1/archive?latitude=${st.lat}&longitude=${st.lon}&timezone=GMT&models=era5&start_date=${y}-01-01&end_date=${y}-12-31&hourly=${STORM_VARS.join(",")}`, "json", 4);
-  if (!j || j.error || !j.hourly) throw new Error("ERA5 sin datos: " + JSON.stringify(j && (j.reason || j)).slice(0, 100));
-  const h = j.hourly;
-  for (const v of STORM_VARS) if (!h[v] || h[v].filter(num).length < 0.8 * h.time.length) throw new Error("ERA5 no trae " + v);
-  h.time.forEach((s, i) => { const o = {}; for (const v of STORM_VARS) o[v] = h[v][i]; m.set(Date.parse(s + ":00Z"), o); });
-  return m;
+  let lastErr = HIST_SRC.some(S => y >= S.from) ? "ninguna fuente histórica trae las variables" : "ninguna fuente cubre " + y;
+  for (const S of HIST_SRC) {
+    if (y < S.from || srcOk.get(S.n) === false) continue;
+    const j = await get(`${S.u}?latitude=${st.lat}&longitude=${st.lon}&timezone=GMT${S.m ? "&models=" + S.m : ""}&start_date=${y}-01-01&end_date=${y}-12-31&hourly=${STORM_VARS.join(",")}`, "json", 4);
+    if (j && j.error && /limit/i.test(j.reason || "")) throw new Error("límite de Open-Meteo: " + j.reason);
+    const h = j && j.hourly, miss = h ? STORM_VARS.filter(v => !h[v] || h[v].filter(num).length < 0.8 * h.time.length) : STORM_VARS;
+    if (miss.length) { lastErr = `${S.n} no trae ${miss.join(",")}`; if (!srcOk.has(S.n)) { console.log("  memoria histórica: " + lastErr + ", se prueba otra fuente"); srcOk.set(S.n, false); } continue; }
+    if (!srcOk.get(S.n)) console.log(`  memoria histórica: se usa ${S.n} (desde ${S.from})`);
+    srcOk.set(S.n, true); m.src = S.n;
+    h.time.forEach((s, i) => { const o = {}; for (const v of STORM_VARS) o[v] = h[v][i]; m.set(Date.parse(s + ":00Z"), o); });
+    return m;
+  }
+  throw new Error(lastErr);
 }
 function enc(d) { return [Math.round((d.t - LOC) / DAY), d.y, d.core ? 1 : 0, +d.proxy.toFixed(4), ...d.x.map(v => +v.toFixed(4))]; }
 function dec(r) { return ({ t: r[0] * DAY + LOC, y: r[1], core: !!r[2], proxy: r[3], x: r.slice(4), hist: 1 }); }
@@ -345,7 +361,7 @@ async function history(sts) {
         if (!rows.length && nDays > 60) throw new Error(`ERA5 no permitió armar días (${nDays} días con reportes)`);
         if (rows.length && rows.filter(r => r.y).length / rows.length < 0.01) { console.log(`  ${st.name} ${y}: casi sin tormentas reportadas, no se usa`); done.push(y); continue; }
         H.rows.push(...rows.map(enc)); done.push(y); added += rows.length; years++;
-      } catch (e) { stop = `${st.name} ${y}: ${e.message.slice(0, 120)}`; break; }
+      } catch (e) { if (/ninguna fuente cubre/.test(e.message)) { done.push(y); continue; } stop = `${st.name} ${y}: ${e.message.slice(0, 120)}`; break; }
     }
   }
   const allDone = Object.values(H.done).flat(), oldest = allDone.length ? Math.min(...allDone) : null;
@@ -517,7 +533,7 @@ function stormFit(S, Hr = []) {
   const final = cands[method](D(S));
   const why = insights(model, D(tr), tPY ? te.filter(s => s.core) : te, D(S), thrOf);
   return {
-    ...final, method, history: withH ? { days: Hr.length, storms: Hr.filter(s => s.y).length, from: iso(Math.min(...Hr.map(s => s.t))), to: iso(Math.max(...Hr.map(s => s.t))), source: "ERA5 (reanálisis) + tormentas NOAA" } : null,
+    ...final, method, history: withH ? { days: Hr.length, storms: Hr.filter(s => s.y).length, from: iso(Math.min(...Hr.map(s => s.t))), to: iso(Math.max(...Hr.map(s => s.t))), source: "Open-Meteo histórico (ERA5/IFS o pronóstico día 0) + tormentas NOAA" } : null,
     thrSeason: useS ? thrS : null, ...why,
     valBrier: Object.fromEntries(Object.entries(valScore).map(([k, v]) => [k, +v.toFixed(4)])), threshold: best[0], nDays: S.length, nDaysPY: S.filter(s => s.core).length, stormRate: +(S.filter(s => s.y).length / S.length).toFixed(3),
     test: { from: iso(cut), to: iso(te[te.length - 1].t), ...(tPY || tAll) }, testScope: tPY ? "solo estaciones de Paraguay" : "todas las estaciones", testAll: tAll,
