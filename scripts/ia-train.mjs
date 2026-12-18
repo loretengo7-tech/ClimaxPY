@@ -284,6 +284,15 @@ for (const L of [0, 1, 2]) {
   const g = fitEval(allP[L]); if (g) result.global[L] = g;
   const r = rainFit(allR[L]); if (r) result.rain[L] = r;
 }
+// Fuente histórica de la atmósfera: se prueban varias de Open-Meteo y se usa la primera que trae TODAS las variables
+// de tormenta (algunos archivos, como ERA5, no traen CAPE). Se recuerda la que anduvo para no gastar consultas.
+const HIST_SRC = [
+  { n: "ERA5 (ecmwf_ifs)", u: "https://archive-api.open-meteo.com/v1/archive", m: "ecmwf_ifs", from: 2017 },
+  { n: "ERA5", u: "https://archive-api.open-meteo.com/v1/archive", m: "era5", from: 1940 },
+  { n: "ERA5 seamless", u: "https://archive-api.open-meteo.com/v1/archive", m: "era5_seamless", from: 1940 },
+  { n: "pronóstico histórico (día 0)", u: "https://historical-forecast-api.open-meteo.com/v1/forecast", m: null, from: 2022 }
+];
+const srcOk = new Map(); // nombre → true/false
 const hist = await history(sts);
 const storm = { updated: result.updated, vars: STORM_VARS, leads: {}, truth: "Día (hora de Paraguay) con tormenta reportada por la estación: código de tiempo presente o METAR con TS/VCTS (NOAA global-hourly)", sources: ["NOAA NCEI Global Hourly (ISD)", "Open-Meteo Previous Runs API", "Open-Meteo Historical Weather API (ERA5)"] };
 for (const L of [1, 2]) { const m = stormFit(allS[L], hist); if (m) storm.leads[L] = m; console.log(`Tormenta D${L}:`, m ? m.method + " " + JSON.stringify(m.valBrier) + " " + m.testScope + " " + JSON.stringify(m.test) + " · todas: " + JSON.stringify(m.testAll) : "sin datos suficientes (" + allS[L].length + " días)"); }
@@ -311,15 +320,6 @@ async function loadHist() {
   if (!buf) return { vars: null, done: {}, rows: [] };
   try { return JSON.parse(zlib.gunzipSync(buf).toString()); } catch (e) { console.log("  memoria histórica dañada: se empieza de cero"); return { vars: null, done: {}, rows: [] }; }
 }
-// Fuente histórica de la atmósfera: se prueban varias de Open-Meteo y se usa la primera que trae TODAS las variables
-// de tormenta (algunos archivos, como ERA5, no traen CAPE). Se recuerda la que anduvo para no gastar consultas.
-const HIST_SRC = [
-  { n: "ERA5 (ecmwf_ifs)", u: "https://archive-api.open-meteo.com/v1/archive", m: "ecmwf_ifs", from: 2017 },
-  { n: "ERA5", u: "https://archive-api.open-meteo.com/v1/archive", m: "era5", from: 1940 },
-  { n: "ERA5 seamless", u: "https://archive-api.open-meteo.com/v1/archive", m: "era5_seamless", from: 1940 },
-  { n: "pronóstico histórico (día 0)", u: "https://historical-forecast-api.open-meteo.com/v1/forecast", m: null, from: 2022 }
-];
-const srcOk = new Map(); // nombre → true/false
 async function era5(st, y) {
   const m = new Map();
   if (MOCK) { for (let t = Date.UTC(y, 0, 1); t < Date.UTC(y + 1, 0, 1); t += 3600e3) m.set(t, { cape: 3000 * Math.max(0, stormMock(t) + 0.1 * Math.sin(t / 1.7e6)), precipitation: stormMock(t) > 0.5 ? 2 : 0 }); return m; }
