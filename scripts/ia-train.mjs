@@ -141,6 +141,15 @@ async function forecasts(st) {
 }
 // Variables de tormenta pronosticadas 1 y 2 días antes (Previous Runs API). Si alguna no existe en el archivo, se prueba sin ella.
 async function stormVars(base) {
+  // cortes de red o límite de Open-Meteo: se reintenta la estación entera (hasta 2 veces) en vez de perder sus días
+  for (let r = 0; r < 3; r++) {
+    const o = await stormVars1(base);
+    if (o[1].size || !STORM_VARS) return o;
+    console.log(`  variables de tormenta: reintento ${r + 1} de la estación en 90 s`); await sleep(90000);
+  }
+  return { 1: new Map(), 2: new Map() };
+}
+async function stormVars1(base) {
   const out = { 1: new Map(), 2: new Map() };
   const tries = STORM_VARS ? [STORM_VARS] : [["cape", "lifted_index", "precipitation", "wind_gusts_10m", "relative_humidity_2m", "total_column_integrated_water_vapour", ...SHEAR, "relative_humidity_700hPa"], ["cape", "lifted_index", "convective_inhibition", "precipitation", "wind_gusts_10m", "relative_humidity_2m"], ["cape", "lifted_index", "precipitation", "wind_gusts_10m", "relative_humidity_2m"], ["cape", "precipitation", "wind_gusts_10m", "relative_humidity_2m"], ["cape", "precipitation"]];
   for (const vars of tries) {
@@ -318,7 +327,7 @@ const HIST_SRC = [
 const srcOk = new Map(); // nombre → true/false
 const hist = await history(sts);
 const storm = { updated: result.updated, vars: STORM_VARS, mvars: STORM_MVARS || [], leads: {}, truth: "Día (hora de Paraguay) con tormenta reportada por la estación: código de tiempo presente o METAR con TS/VCTS (NOAA global-hourly)", sources: ["NOAA NCEI Global Hourly (ISD)", "Open-Meteo Previous Runs API", "Open-Meteo Historical Weather API (ERA5)"] };
-for (const L of [1, 2]) { const m = stormFit(allS[L], hist); if (m) storm.leads[L] = m; console.log(`Tormenta D${L}:`, m ? m.method + " " + JSON.stringify(m.valBrier) + " " + m.testScope + " " + JSON.stringify(m.test) + " · todas: " + JSON.stringify(m.testAll) : "sin datos suficientes (" + allS[L].length + " días)"); }
+for (const L of [1, 2]) { const m = stormFit(allS[L], hist, (STORM_MVARS || []).length); if (m) storm.leads[L] = m; console.log(`Tormenta D${L}:`, m ? m.method + " " + JSON.stringify(m.valBrier) + " " + m.testScope + " " + JSON.stringify(m.test) + " · todas: " + JSON.stringify(m.testAll) : "sin datos suficientes (" + allS[L].length + " días)"); }
 fs.mkdirSync(OUT, { recursive: true });
 if (Object.keys(storm.leads).length) fs.writeFileSync(path.join(OUT, "storm-model.json"), JSON.stringify(storm));
 const all = result.stations.flatMap(s => Object.values(s.leads).filter(m => m.use));
@@ -534,7 +543,7 @@ function gbm(X, y, { M = 200, lr = 0.08, minLeaf = 40, bins = 24 } = {}) {
   }
   return { type: "gbm", f0: +f0.toFixed(4), lr, trees };
 }
-function stormFit(S, Hr = []) {
+function stormFit(S, Hr = [], nM = 0) {
   S.sort((a, b) => a.t - b.t); if (S.length < 1500 || S.filter(s => s.y).length < 100) return null;
   const cut = S[Math.floor(S.length * 0.8)].t, tr = S.filter(s => s.t < cut), te = S.filter(s => s.t >= cut);
   // Elección del método SIN mirar la prueba: dentro del entrenamiento, el último 20 % sirve de validación.
@@ -548,8 +557,11 @@ function stormFit(S, Hr = []) {
   // se usa solo una parte, repartida en el tiempo (25 %, 50 % o toda). Gana la que mejor anda en validación.
   const HF = [0.25, 0.5, 1], Hpart = fr => fr >= 1 ? Hr : Hr.filter((_, i) => i % Math.round(1 / fr) === 0);
   for (const [k, f] of Object.entries(cands)) { valScore[k] = br(f(fit), val); if (Hr.length) for (const fr of HF) valScore[`${k}+hist${fr * 100}`] = br(f(Hpart(fr).concat(fit)), val); }
-  const pick = Object.entries(valScore).sort((a, b) => a[1] - b[1])[0][0], method = pick.replace(/\+hist\d+$/, ""), hFr = /\+hist(\d+)$/.test(pick) ? +pick.match(/(\d+)$/)[1] / 100 : 0, withH = hFr > 0;
-  const D = A => withH ? Hpart(hFr).concat(A) : A;
+  // Sin las pistas de otros modelos (GFS…): sus columnas se ponen en 0 al entrenar, así el modelo las ignora. Se compara en validación.
+  const Z = A => A.map(s => ({ ...s, x: s.x.map((v, j) => j >= s.x.length - nM ? 0 : v) }));
+  if (nM) for (const [k, f] of Object.entries(cands)) valScore[k + "-modelos"] = br(f(Z(fit)), val);
+  const pick = Object.entries(valScore).sort((a, b) => a[1] - b[1])[0][0], noM = pick.endsWith("-modelos"), method = pick.replace(/\+hist\d+$|-modelos$/, ""), hFr = /\+hist(\d+)$/.test(pick) ? +pick.match(/(\d+)$/)[1] / 100 : 0, withH = hFr > 0;
+  const D = A => noM ? Z(A) : withH ? Hpart(hFr).concat(A) : A;
   console.log("  validación (Brier):", JSON.stringify(Object.fromEntries(Object.entries(valScore).map(([k, v]) => [k, +v.toFixed(4)]))), "→", pick);
   // umbral de aviso: máximo CSI en validación (con el modelo entrenado sin validación)
   const mFit = cands[method](D(fit)), pVal = val.map(s => predict(mFit, s.x)), yVal = val.map(s => s.y);
@@ -579,6 +591,7 @@ function stormFit(S, Hr = []) {
     thrSeason: useS ? thrS : null, ...why,
     valBrier: Object.fromEntries(Object.entries(valScore).map(([k, v]) => [k, +v.toFixed(4)])), threshold: best[0], nDays: S.length, nDaysPY: S.filter(s => s.core).length, stormRate: +(S.filter(s => s.y).length / S.length).toFixed(3),
     test: { from: iso(cut), to: iso(te[te.length - 1].t), ...(tPY || tAll) }, testScope: tPY ? "solo estaciones de Paraguay" : "todas las estaciones", testAll: tAll,
+    noModels: noM || undefined,
     use: (tPY || tAll).brierIA < (tPY || tAll).brierClim && (tPY || tAll).brierIA <= (tPY || tAll).brierProxy
   };
 }

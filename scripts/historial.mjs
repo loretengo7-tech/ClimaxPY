@@ -12,7 +12,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fetchEmas } from "./emas.mjs";
-import { dayFeats, predict, allVars, addModelVars } from "../js/stormfeats.js";
+import { dayFeats, predict, allVars, addModelVars, fillModels } from "../js/stormfeats.js";
 
 const DIR = process.argv[2] || "hist";
 const UA = { "User-Agent": "CLIMA-PY-historial/1.0 (GitHub Actions)" };
@@ -81,7 +81,7 @@ if (hourPY >= 18 && !made[today] && Object.keys(airports).length) {
         const m = model.leads[L]; if (!m) continue;
         const start = todayStart + L * DAY, hs = [];
         for (let k = 0; k < 24; k++) hs.push(byT.get(start + k * 3600e3));
-        const f = dayFeats(hs, A[i].lat, start, allVars(model)); if (!f) continue;
+        const f = dayFeats(fillModels(hs, model, m), A[i].lat, start, allVars(model)); if (!f) continue;
         const tgt = dayKey(start + 12 * 3600e3), e = ((pr[tgt] ||= {})[ids[i]] ||= {});
         if (e["p" + L] === undefined) { e["p" + L] = +predict(m, f.x).toFixed(3); e["thr" + L] = m.thrSeason ? (m.thrSeason[[9, 10, 11, 0, 1, 2].includes(new Date(start).getUTCMonth()) ? "calido" : "frio"] ?? m.threshold) : m.threshold; e["use" + L] = !!m.use; }
       }
