@@ -371,7 +371,7 @@ async function history(sts) {
         H.rows.push(...rows.map(enc)); done.push(y); added += rows.length; years++;
         fails = 0;
       } catch (e) {
-        if (/ninguna fuente (cubre|histórica)/.test(e.message)) { done.push(y); continue; } // sin fuente con CAPE para ese año
+        if (/ninguna fuente (cubre|histórica)|no permitió armar días/.test(e.message)) { done.push(y); console.log("  memoria histórica: " + st.name + " " + y + " sin días armables, se saltea"); continue; } // sin fuente con CAPE para ese año
         // cortes de red: se saltea esa estación-año (se reintenta en la próxima corrida); se frena solo si fallan varias seguidas o es el límite
         const msg = `${st.name} ${y}: ${e.message.slice(0, 120)}`;
         if (/límite/.test(e.message) || ++fails >= 4) { stop = msg; break; }
@@ -520,9 +520,12 @@ function stormFit(S, Hr = []) {
   const cands = { logit: mkLog, gbm: D => gbm(D.map(s => s.x), D.map(s => s.y)) };
   // Con y sin la memoria histórica (ERA5): se queda con lo que mejor anda en validación, que son solo pronósticos reales.
   const valScore = {};
-  for (const [k, f] of Object.entries(cands)) { valScore[k] = br(f(fit), val); if (Hr.length) valScore[k + "+hist"] = br(f(Hr.concat(fit)), val); }
-  const pick = Object.entries(valScore).sort((a, b) => a[1] - b[1])[0][0], method = pick.replace("+hist", ""), withH = pick.endsWith("+hist");
-  const D = A => withH ? Hr.concat(A) : A;
+  // La historia viene de pronósticos del mismo día (más precisos que los de D1/D2), así que se prueba con menos peso:
+  // se usa solo una parte, repartida en el tiempo (25 %, 50 % o toda). Gana la que mejor anda en validación.
+  const HF = [0.25, 0.5, 1], Hpart = fr => fr >= 1 ? Hr : Hr.filter((_, i) => i % Math.round(1 / fr) === 0);
+  for (const [k, f] of Object.entries(cands)) { valScore[k] = br(f(fit), val); if (Hr.length) for (const fr of HF) valScore[`${k}+hist${fr * 100}`] = br(f(Hpart(fr).concat(fit)), val); }
+  const pick = Object.entries(valScore).sort((a, b) => a[1] - b[1])[0][0], method = pick.replace(/\+hist\d+$/, ""), hFr = /\+hist(\d+)$/.test(pick) ? +pick.match(/(\d+)$/)[1] / 100 : 0, withH = hFr > 0;
+  const D = A => withH ? Hpart(hFr).concat(A) : A;
   console.log("  validación (Brier):", JSON.stringify(Object.fromEntries(Object.entries(valScore).map(([k, v]) => [k, +v.toFixed(4)]))), "→", pick);
   // umbral de aviso: máximo CSI en validación (con el modelo entrenado sin validación)
   const mFit = cands[method](D(fit)), pVal = val.map(s => predict(mFit, s.x)), yVal = val.map(s => s.y);
@@ -548,7 +551,7 @@ function stormFit(S, Hr = []) {
   const final = cands[method](D(S));
   const why = insights(model, D(tr), tPY ? te.filter(s => s.core) : te, D(S), thrOf);
   return {
-    ...final, method, history: withH ? { days: Hr.length, storms: Hr.filter(s => s.y).length, from: iso(Math.min(...Hr.map(s => s.t))), to: iso(Math.max(...Hr.map(s => s.t))), source: "Open-Meteo histórico (ERA5/IFS o pronóstico día 0) + tormentas NOAA" } : null,
+    ...final, method, history: withH ? { days: Hpart(hFr).length, weight: hFr, storms: Hpart(hFr).filter(s => s.y).length, from: iso(Math.min(...Hr.map(s => s.t))), to: iso(Math.max(...Hr.map(s => s.t))), source: "Open-Meteo histórico (ERA5/IFS o pronóstico día 0) + tormentas NOAA" } : null,
     thrSeason: useS ? thrS : null, ...why,
     valBrier: Object.fromEntries(Object.entries(valScore).map(([k, v]) => [k, +v.toFixed(4)])), threshold: best[0], nDays: S.length, nDaysPY: S.filter(s => s.core).length, stormRate: +(S.filter(s => s.y).length / S.length).toFixed(3),
     test: { from: iso(cut), to: iso(te[te.length - 1].t), ...(tPY || tAll) }, testScope: tPY ? "solo estaciones de Paraguay" : "todas las estaciones", testAll: tAll,
