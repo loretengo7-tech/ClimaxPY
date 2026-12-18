@@ -20,6 +20,8 @@ export async function addModelVars(getJSON, url, S, byTs) {
     } catch (_) { /* sin ese modelo: sus pistas quedan vacías y ese día no se calcula */ }
   }
 }
+// Si el modelo de ese plazo no usa otros modelos (noModels), sus pistas faltantes se rellenan con 0 para poder calcular igual.
+export function fillModels(hs, S, m) { if (!m || !m.noModels) return hs; return hs.map(h => { if (!h) return h; const o = { ...h }; for (const v of S.mvars || []) if (typeof o[v] !== "number") o[v] = 0; return o; }); }
 export function dayFeats(hs, lat, dayStart, vars) {
   if (hs.filter(Boolean).length < 20) return null;
   const v = k => hs.filter(h => h && num(h[k])).map(h => h[k]);

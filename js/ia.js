@@ -3,7 +3,7 @@
 // al pronóstico actual de Open-Meteo, y la ajusta con la medición más reciente de una estación DMH cercana.
 // Muestra siempre lado a lado el modelo original y la IA, y cuánto mejoró la IA en una prueba con datos que no vio.
 // Si algo falla, la sección lo dice y el resto de la app sigue igual.
-import { dayFeats, predict, featInfo, allVars, addModelVars } from "./stormfeats.js?v=4";
+import { dayFeats, predict, featInfo, allVars, addModelVars, fillModels } from "./stormfeats.js?v=5";
 const MODEL_URL = "https://raw.githubusercontent.com/loretengo7-tech/ClimaxPY/ia/ia-model.json";
 const STORM_URL = "https://raw.githubusercontent.com/loretengo7-tech/ClimaxPY/ia/storm-model.json";
 const VER_URL = "https://raw.githubusercontent.com/loretengo7-tech/ClimaxPY/hist/verificacion.json";
@@ -86,7 +86,7 @@ async function stormHtml(p, H) {
       const m = S.leads[L]; if (!m || !m.use) continue;
       const start = todayStart + L * DAY, hs = [];
       for (let k = 0; k < 24; k++) { const h = byT.get(start + k * 3600e3); hs.push(h ? Object.fromEntries(AV.map(v => [v, h[v]])) : null); }
-      const f = dayFeats(hs, p.lat, start, AV); if (!f) continue;
+      const f = dayFeats(fillModels(hs, S, m), p.lat, start, AV); if (!f) continue;
       const thr = thrFor(m, start), pr = predict(m, f.x), warn = pr >= thr; if (L === 1) I.fx = f.x;
       rows.push(`<div class="ia-st ${warn ? "ia-warn" : ""}"><small>${L === 1 ? "Mañana" : "Pasado mañana"} (${new Date(start + 12 * 3600e3).toLocaleDateString("es-PY", { weekday: "long", day: "numeric", timeZone: "America/Asuncion" })})</small><b>${Math.round(pr * 100)}%</b><span>${warn ? "⚠️ Aviso IA de tormenta" : pr >= thr * 0.6 ? "Posible" : "Poco probable"}</span></div>`);
     }
