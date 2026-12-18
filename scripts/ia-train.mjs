@@ -16,7 +16,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
-import { dayFeats, plog, predict, featInfo } from "../js/stormfeats.js";
+import { dayFeats, plog, predict, featInfo, SHEAR, MODELS } from "../js/stormfeats.js";
 
 const OUT = process.argv[2] || "ia-out";
 const MOCK = !!process.env.IA_MOCK;
@@ -142,7 +142,7 @@ async function forecasts(st) {
 // Variables de tormenta pronosticadas 1 y 2 días antes (Previous Runs API). Si alguna no existe en el archivo, se prueba sin ella.
 async function stormVars(base) {
   const out = { 1: new Map(), 2: new Map() };
-  const tries = STORM_VARS ? [STORM_VARS] : [["cape", "lifted_index", "convective_inhibition", "precipitation", "wind_gusts_10m", "relative_humidity_2m"], ["cape", "lifted_index", "precipitation", "wind_gusts_10m", "relative_humidity_2m"], ["cape", "precipitation", "wind_gusts_10m", "relative_humidity_2m"], ["cape", "precipitation"]];
+  const tries = STORM_VARS ? [STORM_VARS] : [["cape", "lifted_index", "precipitation", "wind_gusts_10m", "relative_humidity_2m", "total_column_integrated_water_vapour", ...SHEAR, "relative_humidity_700hPa"], ["cape", "lifted_index", "convective_inhibition", "precipitation", "wind_gusts_10m", "relative_humidity_2m"], ["cape", "lifted_index", "precipitation", "wind_gusts_10m", "relative_humidity_2m"], ["cape", "precipitation", "wind_gusts_10m", "relative_humidity_2m"], ["cape", "precipitation"]];
   for (const vars of tries) {
     try {
       for (let a = Date.parse(PREV_START); a < Date.parse(END); a += 365 * DAY) {
@@ -160,8 +160,10 @@ async function stormVars(base) {
         const keep = vars.filter(v => vals.filter(o => num(o[v])).length >= 0.8 * vals.length);
         console.log("  variables de tormenta con datos:", keep.join(","), "· descartadas:", vars.filter(v => !keep.includes(v)).join(",") || "ninguna");
         if (!keep.includes("cape") || !keep.includes("precipitation")) throw new Error("variable sin datos: faltan CAPE o lluvia");
-        STORM_VARS = keep;
+        // la cizalladura necesita las 4 variables de viento: si falta una, se sacan todas
+        STORM_VARS = SHEAR.every(v => keep.includes(v)) ? keep : keep.filter(v => !SHEAR.includes(v));
       }
+      await modelVars(base, out);
       return out;
     } catch (e) {
       console.log(`  variables de tormenta [${vars.join(",")}] fallaron (${e.message.slice(0, 80)})`); out[1].clear(); out[2].clear();
@@ -170,7 +172,28 @@ async function stormVars(base) {
   }
   return out;
 }
-let STORM_VARS = null;
+let STORM_VARS = null, STORM_MVARS = null; // MVARS: pistas de otros modelos del tiempo, p. ej. "cape@gfs_seamless"
+const ALLV = () => (STORM_VARS || []).concat(STORM_MVARS || []);
+// CAPE y lluvia pronosticadas 1 y 2 días antes por otros modelos (GFS, ICON): si coinciden con el principal, la tormenta es más creíble.
+async function modelVars(base, out) {
+  const cand = STORM_MVARS ? [...new Set(STORM_MVARS.map(v => v.split("@")[1]))] : MODELS;
+  const got = [];
+  for (const m of cand) {
+    try {
+      for (let a = Date.parse(PREV_START); a < Date.parse(END); a += 365 * DAY) {
+        const b = Math.min(a + 364 * DAY, Date.parse(END));
+        const j = await get(`https://previous-runs-api.open-meteo.com/v1/forecast?${base}&models=${m}&start_date=${iso(a)}&end_date=${iso(b)}&hourly=cape_previous_day1,cape_previous_day2,precipitation_previous_day1,precipitation_previous_day2`, "json", 6);
+        if (j && j.error) throw new Error(String(j.reason || "error"));
+        const h = j && j.hourly; if (!h) throw new Error("sin hourly");
+        for (const L of [1, 2]) h.time.forEach((s, i) => { const t = Date.parse(s + ":00Z"), o = out[L].get(t); if (o) { o["cape@" + m] = h["cape_previous_day" + L][i]; o["precipitation@" + m] = h["precipitation_previous_day" + L][i]; } });
+        await sleep(1500);
+      }
+      const vals = [...out[1].values()], ok = ["cape", "precipitation"].every(v => vals.filter(o => num(o[v + "@" + m])).length >= 0.8 * vals.length);
+      if (ok) got.push(m); else if (!STORM_MVARS) console.log(`  modelo ${m}: casi sin datos en el archivo, no se usa`);
+    } catch (e) { if (!STORM_MVARS) console.log(`  modelo ${m}: falló (${e.message.slice(0, 80)}), no se usa`); else throw e; }
+  }
+  if (!STORM_MVARS) { STORM_MVARS = got.flatMap(m => ["cape@" + m, "precipitation@" + m]); console.log("  otros modelos del tiempo:", got.join(",") || "ninguno"); }
+}
 const NO_STORM = new Set();
 
 // ---------- 4. Modelo ----------
@@ -294,7 +317,7 @@ const HIST_SRC = [
 ];
 const srcOk = new Map(); // nombre → true/false
 const hist = await history(sts);
-const storm = { updated: result.updated, vars: STORM_VARS, leads: {}, truth: "Día (hora de Paraguay) con tormenta reportada por la estación: código de tiempo presente o METAR con TS/VCTS (NOAA global-hourly)", sources: ["NOAA NCEI Global Hourly (ISD)", "Open-Meteo Previous Runs API", "Open-Meteo Historical Weather API (ERA5)"] };
+const storm = { updated: result.updated, vars: STORM_VARS, mvars: STORM_MVARS || [], leads: {}, truth: "Día (hora de Paraguay) con tormenta reportada por la estación: código de tiempo presente o METAR con TS/VCTS (NOAA global-hourly)", sources: ["NOAA NCEI Global Hourly (ISD)", "Open-Meteo Previous Runs API", "Open-Meteo Historical Weather API (ERA5)"] };
 for (const L of [1, 2]) { const m = stormFit(allS[L], hist); if (m) storm.leads[L] = m; console.log(`Tormenta D${L}:`, m ? m.method + " " + JSON.stringify(m.valBrier) + " " + m.testScope + " " + JSON.stringify(m.test) + " · todas: " + JSON.stringify(m.testAll) : "sin datos suficientes (" + allS[L].length + " días)"); }
 fs.mkdirSync(OUT, { recursive: true });
 if (Object.keys(storm.leads).length) fs.writeFileSync(path.join(OUT, "storm-model.json"), JSON.stringify(storm));
@@ -349,6 +372,7 @@ function enc(d) { return [Math.round((d.t - LOC) / DAY), d.y, d.core ? 1 : 0, +d
 function dec(r) { return ({ t: r[0] * DAY + LOC, y: r[1], core: !!r[2], proxy: r[3], x: r.slice(4), hist: 1 }); }
 async function history(sts) {
   if (!STORM_VARS) { console.log("Memoria histórica: sin variables de tormenta en esta corrida, se omite"); return []; }
+  if ((STORM_MVARS || []).length || SHEAR.some(v => STORM_VARS.includes(v))) { console.log("Memoria histórica: el modelo usa pistas que el archivo histórico no tiene (otros modelos / viento en altura), se omite"); return []; }
   const H = await loadHist();
   if (H.vars && H.vars.join() !== STORM_VARS.join()) { console.log(`Memoria histórica: cambiaron las variables (${H.vars} → ${STORM_VARS}), se rearma`); H.rows = []; H.done = {}; }
   H.vars = STORM_VARS;
@@ -392,7 +416,7 @@ async function history(sts) {
 //    y cómo es un día típico con y sin tormenta;
 // 3) tormentas pasadas: reglas simples (dos variables) que precedieron tormentas en toda la historia, con su tasa en la prueba.
 function insights(model, tr, te, all, thrOf) {
-  const F = featInfo(STORM_VARS), k = tr[0].x.length, y = te.map(s => s.y);
+  const F = featInfo(ALLV()), k = tr[0].x.length, y = te.map(s => s.y);
   const p = te.map(s => predict(model, s.x)), brier = ps => ps.reduce((a, v, i) => a + (v - y[i]) ** 2, 0) / ps.length, b0 = brier(p);
   // 1) errores por mes
   const byMonth = Array.from({ length: 12 }, (_, m) => ({ m: m + 1, n: 0, storms: 0, hits: 0, falseAlarms: 0, misses: 0 }));
@@ -443,7 +467,7 @@ function stormDays(st, o, fmap) {
     if (d.n < 6) continue; // estaciones sinópticas reportan cada 3 h: con 6+ reportes el día está razonablemente cubierto
     const start = k * DAY + LOC, hs = [];
     for (let h = 0; h < 24; h++) hs.push(fmap.get(start + h * 3600e3));
-    const f = dayFeats(hs, st.lat, start, STORM_VARS); if (f) out.push({ t: start, y: d.th ? 1 : 0, core: st.core !== false, ...f });
+    const f = dayFeats(hs, st.lat, start, ALLV()); if (f) out.push({ t: start, y: d.th ? 1 : 0, core: st.core !== false, ...f });
   }
   return out;
 }
@@ -575,8 +599,10 @@ function mockFc(st) {
     p[L].set(t, Math.sin(t / 9e6) > 0.8 ? 1 : 0);
   }
   const storm = { 1: new Map(), 2: new Map() };
-  for (let t = Date.parse(START); t < Date.parse(END); t += 3600e3) for (const L of [1, 2]) storm[L].set(t, { cape: 3000 * Math.max(0, stormMock(t) + 0.15 * Math.sin(t / 1.3e6 * L)), precipitation: stormMock(t) > 0.5 ? 2 : 0 });
-  STORM_VARS = ["cape", "precipitation"];
+  for (let t = Date.parse(START); t < Date.parse(END); t += 3600e3) for (const L of [1, 2]) storm[L].set(t, { cape: 3000 * Math.max(0, stormMock(t) + 0.15 * Math.sin(t / 1.3e6 * L)), precipitation: stormMock(t) > 0.5 ? 2 : 0,
+    wind_speed_850hPa: 20, wind_direction_850hPa: 0, wind_speed_500hPa: 40 + 30 * stormMock(t), wind_direction_500hPa: 270, relative_humidity_700hPa: 50 + 40 * stormMock(t),
+    "cape@gfs_seamless": 2500 * stormMock(t), "precipitation@gfs_seamless": stormMock(t) > 0.6 ? 3 : 0 });
+  STORM_VARS = ["cape", "precipitation", ...SHEAR, "relative_humidity_700hPa"]; STORM_MVARS = ["cape@gfs_seamless", "precipitation@gfs_seamless"];
   return { f, p, storm };
 }
 

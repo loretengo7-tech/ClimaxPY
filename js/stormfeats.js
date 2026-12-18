@@ -3,6 +3,23 @@
 // para que los tres calculen exactamente lo mismo.
 const num = v => typeof v === "number" && isFinite(v);
 const DAY = 86400e3;
+// Viento en 850 y 500 hPa para la cizalladura; otros modelos del tiempo cuyo pronóstico se compara con el principal.
+export const SHEAR = ["wind_speed_850hPa", "wind_direction_850hPa", "wind_speed_500hPa", "wind_direction_500hPa"];
+export const MODELS = ["gfs_seamless", "icon_seamless"];
+export const MODEL_NAME = { gfs_seamless: "GFS (EE. UU.)", icon_seamless: "ICON (Alemania)" };
+// Todas las variables que usa un modelo de tormentas: las del modelo principal + las de otros modelos ("cape@gfs_seamless").
+export const allVars = S => (S.vars || []).concat(S.mvars || []);
+// Suma a cada mapa hora → {variable: valor} las variables de otros modelos (S.mvars, p. ej. "cape@gfs_seamless").
+// url: pedido de Open-Meteo sin &hourly ni &models (puede ser de varios lugares: entonces byTs trae un mapa por lugar).
+export async function addModelVars(getJSON, url, S, byTs) {
+  const byM = {}; for (const mv of S.mvars || []) { const [v, m] = mv.split("@"); (byM[m] = byM[m] || []).push(v); }
+  for (const [m, vs] of Object.entries(byM)) {
+    try {
+      const r = await getJSON(`${url}&models=${m}&hourly=${vs.join(",")}`), arr = Array.isArray(r) ? r : [r];
+      arr.forEach((loc, i) => { const h = loc.hourly, M = byTs[i]; if (!h || !M) return; h.time.forEach((s, k) => { const o = M.get(Date.parse(s + ":00Z")); if (o) for (const v of vs) o[v + "@" + m] = h[v] ? h[v][k] : null; }); });
+    } catch (_) { /* sin ese modelo: sus pistas quedan vacías y ese día no se calcula */ }
+  }
+}
 export function dayFeats(hs, lat, dayStart, vars) {
   if (hs.filter(Boolean).length < 20) return null;
   const v = k => hs.filter(h => h && num(h[k])).map(h => h[k]);
@@ -19,6 +36,20 @@ export function dayFeats(hs, lat, dayStart, vars) {
   // Variables extra (solo si el modelo se entrenó con ellas): inhibición convectiva (CIN) y agua precipitable.
   if (vars && vars.includes("convective_inhibition")) { const c = v("convective_inhibition"); if (c.length < 18) return null; out.x.push(Math.log1p(Math.min(...c.map(Math.abs))) / 6); }
   if (vars && vars.includes("total_column_integrated_water_vapour")) { const w = v("total_column_integrated_water_vapour"); if (w.length < 18) return null; out.x.push(Math.max(...w) / 60); }
+  // Pistas nuevas (v4), solo si el modelo se entrenó con ellas, siempre en este orden.
+  if (vars && SHEAR.every(k => vars.includes(k))) { // cizalladura 850→500 hPa: diferencia vectorial del viento (km/h)
+    let mx = -1;
+    for (const h of hs) { if (!h || !SHEAR.every(k => num(h[k]))) continue;
+      const uv = (sp, dir) => [-sp * Math.sin(dir * Math.PI / 180), -sp * Math.cos(dir * Math.PI / 180)];
+      const a = uv(h.wind_speed_850hPa, h.wind_direction_850hPa), b = uv(h.wind_speed_500hPa, h.wind_direction_500hPa);
+      mx = Math.max(mx, Math.hypot(b[0] - a[0], b[1] - a[1])); }
+    if (mx < 0) return null; out.x.push(mx / 100);
+  }
+  if (vars && vars.includes("relative_humidity_700hPa")) { const r = v("relative_humidity_700hPa"); if (r.length < 18) return null; out.x.push(r.reduce((a, b) => a + b, 0) / r.length / 100); }
+  for (const m of MODELS) if (vars && vars.includes("cape@" + m) && vars.includes("precipitation@" + m)) {
+    const c = v("cape@" + m), q = v("precipitation@" + m); if (c.length < 18 || q.length < 18) return null;
+    out.x.push(Math.log1p(Math.max(...c)) / 8, Math.log1p(q.reduce((a, b) => a + b, 0)) / 3);
+  }
   return out;
 }
 export function plog(w, x) { return 1 / (1 + Math.exp(-(w[0] + x.reduce((s, v, j) => s + v * w[j + 1], 0)))); }
@@ -46,5 +77,10 @@ export function featInfo(vars) {
   ];
   if (vars && vars.includes("convective_inhibition")) F.push({ k: "cin", n: "Inhibición convectiva (CIN)", u: "J/kg", inv: x => Math.expm1(x * 6) });
   if (vars && vars.includes("total_column_integrated_water_vapour")) F.push({ k: "pw", n: "Agua precipitable", u: "mm", inv: x => x * 60 });
+  if (vars && SHEAR.every(k => vars.includes(k))) F.push({ k: "shear", n: "Cizalladura del viento en altura", u: "km/h", inv: x => x * 100 });
+  if (vars && vars.includes("relative_humidity_700hPa")) F.push({ k: "rh700", n: "Humedad en altura (700 hPa)", u: "%", inv: x => x * 100 });
+  for (const m of MODELS) if (vars && vars.includes("cape@" + m) && vars.includes("precipitation@" + m)) F.push(
+    { k: "cape_" + m, n: "Energía para tormentas según " + MODEL_NAME[m], u: "J/kg", inv: x => Math.expm1(x * 8) },
+    { k: "pr_" + m, n: "Lluvia del día según " + MODEL_NAME[m], u: "mm", inv: x => Math.expm1(x * 3) });
   return F;
 }

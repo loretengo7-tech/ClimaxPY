@@ -3,7 +3,7 @@
 // al pronóstico actual de Open-Meteo, y la ajusta con la medición más reciente de una estación DMH cercana.
 // Muestra siempre lado a lado el modelo original y la IA, y cuánto mejoró la IA en una prueba con datos que no vio.
 // Si algo falla, la sección lo dice y el resto de la app sigue igual.
-import { dayFeats, predict, featInfo } from "./stormfeats.js?v=3";
+import { dayFeats, predict, featInfo, allVars, addModelVars } from "./stormfeats.js?v=4";
 const MODEL_URL = "https://raw.githubusercontent.com/loretengo7-tech/ClimaxPY/ia/ia-model.json";
 const STORM_URL = "https://raw.githubusercontent.com/loretengo7-tech/ClimaxPY/ia/storm-model.json";
 const VER_URL = "https://raw.githubusercontent.com/loretengo7-tech/ClimaxPY/hist/verificacion.json";
@@ -79,12 +79,14 @@ async function stormHtml(p, H) {
     if (I.ver === undefined) I.ver = await getJSON(VER_URL + "?t=" + Math.floor(Date.now() / 36e5)).catch(() => null);
     const S = I.storm; if (!S || !S.leads) return "";
     const byT = new Map(H.time.map((s, k) => [Date.parse(s + ":00Z"), Object.fromEntries((S.vars || []).map(v => [v, H[v] ? H[v][k] : null]))]));
+    if (S.mvars && S.mvars.length) await addModelVars(getJSON, `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&forecast_days=4&past_days=1&timezone=GMT`, S, [byT]);
+    const AV = allVars(S);
     const todayStart = Math.floor((Date.now() - LOC) / DAY) * DAY + LOC, rows = [];
     for (const L of [1, 2]) {
       const m = S.leads[L]; if (!m || !m.use) continue;
       const start = todayStart + L * DAY, hs = [];
-      for (let k = 0; k < 24; k++) { const h = byT.get(start + k * 3600e3); hs.push(h ? Object.fromEntries((S.vars || []).map(v => [v, h[v]])) : null); }
-      const f = dayFeats(hs, p.lat, start, S.vars); if (!f) continue;
+      for (let k = 0; k < 24; k++) { const h = byT.get(start + k * 3600e3); hs.push(h ? Object.fromEntries(AV.map(v => [v, h[v]])) : null); }
+      const f = dayFeats(hs, p.lat, start, AV); if (!f) continue;
       const thr = thrFor(m, start), pr = predict(m, f.x), warn = pr >= thr; if (L === 1) I.fx = f.x;
       rows.push(`<div class="ia-st ${warn ? "ia-warn" : ""}"><small>${L === 1 ? "Mañana" : "Pasado mañana"} (${new Date(start + 12 * 3600e3).toLocaleDateString("es-PY", { weekday: "long", day: "numeric", timeZone: "America/Asuncion" })})</small><b>${Math.round(pr * 100)}%</b><span>${warn ? "⚠️ Aviso IA de tormenta" : pr >= thr * 0.6 ? "Posible" : "Poco probable"}</span></div>`);
     }
