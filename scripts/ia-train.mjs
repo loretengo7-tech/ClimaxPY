@@ -287,10 +287,10 @@ for (const L of [0, 1, 2]) {
 // Fuente histórica de la atmósfera: se prueban varias de Open-Meteo y se usa la primera que trae TODAS las variables
 // de tormenta (algunos archivos, como ERA5, no traen CAPE). Se recuerda la que anduvo para no gastar consultas.
 const HIST_SRC = [
+  { n: "pronóstico histórico (día 0)", u: "https://historical-forecast-api.open-meteo.com/v1/forecast", m: null, from: 2022, chunk: 3 }, // trae CAPE e índice de levantamiento
   { n: "ERA5 (ecmwf_ifs)", u: "https://archive-api.open-meteo.com/v1/archive", m: "ecmwf_ifs", from: 2017 },
   { n: "ERA5", u: "https://archive-api.open-meteo.com/v1/archive", m: "era5", from: 1940 },
   { n: "ERA5 seamless", u: "https://archive-api.open-meteo.com/v1/archive", m: "era5_seamless", from: 1940 },
-  { n: "pronóstico histórico (día 0)", u: "https://historical-forecast-api.open-meteo.com/v1/forecast", m: null, from: 2022 }
 ];
 const srcOk = new Map(); // nombre → true/false
 const hist = await history(sts);
@@ -326,9 +326,17 @@ async function era5(st, y) {
   let lastErr = HIST_SRC.some(S => y >= S.from) ? "ninguna fuente histórica trae las variables" : "ninguna fuente cubre " + y;
   for (const S of HIST_SRC) {
     if (y < S.from || srcOk.get(S.n) === false) continue;
-    const j = await get(`${S.u}?latitude=${st.lat}&longitude=${st.lon}&timezone=GMT${S.m ? "&models=" + S.m : ""}&start_date=${y}-01-01&end_date=${y}-12-31&hourly=${STORM_VARS.join(",")}`, "json", 4);
-    if (j && j.error && /limit/i.test(j.reason || "")) throw new Error("límite de Open-Meteo: " + j.reason);
-    const h = j && j.hourly, miss = h ? STORM_VARS.filter(v => !h[v] || h[v].filter(num).length < 0.8 * h.time.length) : STORM_VARS;
+    // pedidos por tramos (trimestres) para que el servidor no corte la conexión con un año entero
+    const step = S.chunk || 12, parts = [];
+    for (let mo = 1; mo <= 12; mo += step) {
+      const e = mo + step - 1, last = new Date(Date.UTC(y, e, 0)).getUTCDate(), p2 = n => String(n).padStart(2, "0");
+      const j = await get(`${S.u}?latitude=${st.lat}&longitude=${st.lon}&timezone=GMT${S.m ? "&models=" + S.m : ""}&start_date=${y}-${p2(mo)}-01&end_date=${y}-${p2(e)}-${last}&hourly=${STORM_VARS.join(",")}`, "json", 5);
+      if (j && j.error && /limit/i.test(j.reason || "")) throw new Error("límite de Open-Meteo: " + j.reason);
+      parts.push(j && j.hourly);
+    }
+    const h = parts.every(Boolean) ? { time: parts.flatMap(q => q.time) } : null;
+    if (h) for (const v of STORM_VARS) h[v] = parts.every(q => q[v]) ? parts.flatMap(q => q[v]) : null;
+    const miss = h ? STORM_VARS.filter(v => !h[v] || h[v].filter(num).length < 0.8 * h.time.length) : STORM_VARS;
     if (miss.length) { lastErr = `${S.n} no trae ${miss.join(",")}`; if (!srcOk.has(S.n)) { console.log("  memoria histórica: " + lastErr + ", se prueba otra fuente"); srcOk.set(S.n, false); } continue; }
     if (!srcOk.get(S.n)) console.log(`  memoria histórica: se usa ${S.n} (desde ${S.from})`);
     srcOk.set(S.n, true); m.src = S.n;
@@ -345,7 +353,7 @@ async function history(sts) {
   if (H.vars && H.vars.join() !== STORM_VARS.join()) { console.log(`Memoria histórica: cambiaron las variables (${H.vars} → ${STORM_VARS}), se rearma`); H.rows = []; H.done = {}; }
   H.vars = STORM_VARS;
   const yTop = +PREV_START.slice(0, 4) - 1, deadline = Date.now() + HIST_MINUTES * 60e3;
-  let added = 0, years = 0, stop = null;
+  let added = 0, years = 0, stop = null, fails = 0;
   const usable = sts.filter(st => !NO_STORM.has(st.id));
   for (let pass = 0; pass < HIST_YEARS_PER_RUN && !stop; pass++) {
     for (const st of usable) {
@@ -361,7 +369,14 @@ async function history(sts) {
         if (!rows.length && nDays > 60) throw new Error(`ERA5 no permitió armar días (${nDays} días con reportes)`);
         if (rows.length && rows.filter(r => r.y).length / rows.length < 0.01) { console.log(`  ${st.name} ${y}: casi sin tormentas reportadas, no se usa`); done.push(y); continue; }
         H.rows.push(...rows.map(enc)); done.push(y); added += rows.length; years++;
-      } catch (e) { if (/ninguna fuente cubre/.test(e.message)) { done.push(y); continue; } stop = `${st.name} ${y}: ${e.message.slice(0, 120)}`; break; }
+        fails = 0;
+      } catch (e) {
+        if (/ninguna fuente (cubre|histórica)/.test(e.message)) { done.push(y); continue; } // sin fuente con CAPE para ese año
+        // cortes de red: se saltea esa estación-año (se reintenta en la próxima corrida); se frena solo si fallan varias seguidas o es el límite
+        const msg = `${st.name} ${y}: ${e.message.slice(0, 120)}`;
+        if (/límite/.test(e.message) || ++fails >= 4) { stop = msg; break; }
+        console.log("  memoria histórica: falló " + msg + ", sigo con otra estación"); await sleep(15000);
+      }
     }
   }
   const allDone = Object.values(H.done).flat(), oldest = allDone.length ? Math.min(...allDone) : null;
