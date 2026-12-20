@@ -261,3 +261,8 @@ a.disabled,button.disabled{opacity:.45;pointer-events:auto;cursor:not-allowed}
 .ia-tbl{width:100%;font-size:.8rem;border-collapse:collapse;margin:4px 0 8px}
 .ia-tbl td,.ia-tbl th{padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.08);text-align:left}
 .ia-tbl th{font-weight:600;opacity:.75}
+/* Río PY · lo que viene río arriba */
+.rv-upstream{margin:0 0 10px;padding:10px 12px;border-radius:12px;background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.25)}
+.rv-upstream summary{cursor:pointer;font-weight:700}
+.rv-upstream ul{margin:8px 0;padding-left:18px;display:grid;gap:6px;font-size:.92em}
+.rv-upstream li.rv-up-warn{color:inherit;list-style:"⚠️ "}

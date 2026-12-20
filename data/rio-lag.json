@@ -1,0 +1,105 @@
+{
+ "updated": "2026-12-20T21:31:50.113Z",
+ "target": "Asunción",
+ "windowDays": 14,
+ "riseM": 0.3,
+ "source": "DMH/DINAC · alturas diarias oficiales",
+ "stations": [
+  {
+   "code": "2000082001",
+   "name": "Puerto Ladário (Brasil)",
+   "lagDays": 0,
+   "r": 0.32,
+   "cmPerM": 86,
+   "rises": 216,
+   "followedPct": 68,
+   "from": "2019-03-19",
+   "days": 2660,
+   "use": false
+  },
+  {
+   "code": "2000082002",
+   "name": "Puerto Murtinho (Brasil)",
+   "lagDays": 5,
+   "r": 0.76,
+   "cmPerM": 108,
+   "rises": 113,
+   "followedPct": 93,
+   "from": "2024-12-11",
+   "days": 684,
+   "use": true
+  },
+  {
+   "code": "2000082003",
+   "name": "Cáceres (Brasil)",
+   "lagDays": 10,
+   "r": 0.22,
+   "cmPerM": 33,
+   "rises": 358,
+   "followedPct": 60,
+   "from": "2022-06-07",
+   "days": 1585,
+   "use": false
+  },
+  {
+   "code": "2000086010",
+   "name": "Fuerte Olimpo",
+   "lagDays": 3,
+   "r": 0.58,
+   "cmPerM": 100,
+   "rises": 390,
+   "followedPct": 88,
+   "from": "2016-10-24",
+   "days": 3572,
+   "use": true
+  },
+  {
+   "code": "2000086033",
+   "name": "Bahía Negra",
+   "lagDays": 0,
+   "r": 0.45,
+   "cmPerM": 105,
+   "rises": 364,
+   "followedPct": 77,
+   "from": "2015-04-21",
+   "days": 3010,
+   "use": false
+  },
+  {
+   "code": "2000086088",
+   "name": "Vallemi",
+   "lagDays": 5,
+   "r": 0.65,
+   "cmPerM": 105,
+   "rises": 221,
+   "followedPct": 95,
+   "from": "2019-07-17",
+   "days": 2568,
+   "use": true
+  },
+  {
+   "code": "2000086134",
+   "name": "Concepción",
+   "lagDays": 4,
+   "r": 0.8,
+   "cmPerM": 91,
+   "rises": 549,
+   "followedPct": 95,
+   "from": "2016-11-16",
+   "days": 3603,
+   "use": true
+  },
+  {
+   "code": "2000086183",
+   "name": "Rosario",
+   "lagDays": 1,
+   "r": 0.93,
+   "cmPerM": 98,
+   "rises": 703,
+   "followedPct": 99,
+   "from": "2016-11-06",
+   "days": 3596,
+   "use": true
+  }
+ ]
+}

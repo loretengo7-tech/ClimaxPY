@@ -105,6 +105,34 @@ function renderList(at, stale) {
   };
   $("rvList").innerHTML = py.map(card).join("") + (ext.length ? `<details class="rv-ext"><summary>Estaciones aguas arriba (Brasil/Argentina) · ${ext.length}</summary>${ext.map(card).join("")}</details>` : "");
   if (!R.sel) { const a = R.list.find(r => /asunci/i.test(r.name)) || R.list[0]; if (a) select(a.code); }
+  upstream();
+}
+
+// ⬆️ Lo que viene río arriba: subida de los últimos 14 días en estaciones de arriba + demora histórica hasta Asunción
+// (data/rio-lag.json, calculado con ~10 años de alturas oficiales de la DMH por scripts/rio-lag.mjs). No es un pronóstico oficial.
+async function upstream() {
+  const list = $("rvList"); if (!list || R.upBusy) return; R.upBusy = true;
+  try {
+    const lag = await fetch("/data/rio-lag.json?v=1").then(r => r.json());
+    const sts = lag.stations.filter(s => s.use).sort((a, b) => b.lagDays - a.lagDays);
+    const rows = (await Promise.all(sts.map(async s => {
+      const ser = await getText(`${BASE}vermas_convencional.php?code=${encodeURIComponent(s.code)}&page=1`).then(parseSeries).catch(() => null);
+      if (!ser || ser.length < 2) return null;
+      const a = ser[0], b = ser[ser.length - 1], days = (Date.parse(b.date) - Date.parse(a.date)) / 864e5;
+      return days >= 10 ? { s, chg: b.v - a.v, days, last: b.date } : null;
+    }))).filter(Boolean);
+    if (!rows.length) return;
+    const line = ({ s, chg, days }) => {
+      const cm = Math.round(chg * 100), up = chg >= lag.riseM;
+      return `<li class="${up ? "rv-up-warn" : ""}"><b>${esc(s.name)}</b>: ${cm > 0 ? "subió" : cm < 0 ? "bajó" : "sin cambio"} ${cm ? Math.abs(cm) + " cm" : ""} en ${Math.round(days)} días.
+        ${up ? ` En el historial, subidas así llegaron a Asunción en <b>${s.lagDays <= 1 ? (s.lagDays ? "1 día" : "pocos días") : "unos " + s.lagDays + " días"}</b> y fueron seguidas por subida en Asunción el <b>${s.followedPct}%</b> de las veces (${s.rises} casos desde ${esc(s.from.slice(0, 4))}).` : ` <span class="muted">Llega a Asunción en ~${s.lagDays} día${s.lagDays === 1 ? "" : "s"}.</span>`}</li>`;
+    };
+    const anyUp = rows.some(r => r.chg >= lag.riseM);
+    const box = document.createElement("details"); box.className = "rv-upstream"; box.open = anyUp;
+    box.innerHTML = `<summary>${anyUp ? "⬆️" : "〰️"} Lo que viene río arriba hacia Asunción</summary><ul>${rows.map(line).join("")}</ul>
+      <p class="muted small">Estimación con ${esc(lag.source)} de ~10 años (demora de mayor coincidencia entre cada estación y Asunción). No es un pronóstico oficial: ante una alerta, seguí a la DMH.</p>`;
+    list.querySelector(".rv-upstream")?.remove(); list.prepend(box);
+  } catch (e) { console.warn("Río arriba:", e); } finally { R.upBusy = false; }
 }
 
 async function select(code) {
