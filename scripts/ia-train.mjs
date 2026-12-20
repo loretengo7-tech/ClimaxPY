@@ -151,7 +151,7 @@ async function stormVars(base) {
 }
 async function stormVars1(base) {
   const out = { 1: new Map(), 2: new Map() };
-  const tries = STORM_VARS ? [STORM_VARS] : [["cape", "lifted_index", "precipitation", "wind_gusts_10m", "relative_humidity_2m", "total_column_integrated_water_vapour", ...SHEAR, "relative_humidity_700hPa"], ["cape", "lifted_index", "convective_inhibition", "precipitation", "wind_gusts_10m", "relative_humidity_2m"], ["cape", "lifted_index", "precipitation", "wind_gusts_10m", "relative_humidity_2m"], ["cape", "precipitation", "wind_gusts_10m", "relative_humidity_2m"], ["cape", "precipitation"]];
+  const tries = STORM_VARS ? [STORM_VARS] : [["cape", "lifted_index", "convective_inhibition", "precipitation", "wind_gusts_10m", "relative_humidity_2m"], ["cape", "lifted_index", "precipitation", "wind_gusts_10m", "relative_humidity_2m"], ["cape", "precipitation", "wind_gusts_10m", "relative_humidity_2m"], ["cape", "precipitation"]];
   for (const vars of tries) {
     try {
       for (let a = Date.parse(PREV_START); a < Date.parse(END); a += 365 * DAY) {
