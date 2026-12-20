@@ -5,7 +5,8 @@ const num = v => typeof v === "number" && isFinite(v);
 const DAY = 86400e3;
 // Viento en 850 y 500 hPa para la cizalladura; otros modelos del tiempo cuyo pronóstico se compara con el principal.
 export const SHEAR = ["wind_speed_850hPa", "wind_direction_850hPa", "wind_speed_500hPa", "wind_direction_500hPa"];
-export const MODELS = ["gfs_seamless", "icon_seamless"];
+// GFS e ICON se probaron (dic. 2026): ICON casi sin datos en el archivo y GFS empeoró la prueba en ambos plazos; quedan apagados.
+export const MODELS = [];
 export const MODEL_NAME = { gfs_seamless: "GFS (EE. UU.)", icon_seamless: "ICON (Alemania)" };
 // Todas las variables que usa un modelo de tormentas: las del modelo principal + las de otros modelos ("cape@gfs_seamless").
 export const allVars = S => (S.vars || []).concat(S.mvars || []);

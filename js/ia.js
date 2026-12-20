@@ -3,7 +3,7 @@
 // al pronóstico actual de Open-Meteo, y la ajusta con la medición más reciente de una estación DMH cercana.
 // Muestra siempre lado a lado el modelo original y la IA, y cuánto mejoró la IA en una prueba con datos que no vio.
 // Si algo falla, la sección lo dice y el resto de la app sigue igual.
-import { dayFeats, predict, featInfo, allVars, addModelVars, fillModels } from "./stormfeats.js?v=5";
+import { dayFeats, predict, featInfo, allVars, addModelVars, fillModels } from "./stormfeats.js?v=6";
 const MODEL_URL = "https://raw.githubusercontent.com/loretengo7-tech/ClimaxPY/ia/ia-model.json";
 const STORM_URL = "https://raw.githubusercontent.com/loretengo7-tech/ClimaxPY/ia/storm-model.json";
 const VER_URL = "https://raw.githubusercontent.com/loretengo7-tech/ClimaxPY/hist/verificacion.json";
